@@ -1,0 +1,1892 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>משחק התורה לילדים – שבעת ימי הבריאה</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .torah-verse {
+      font-family: "Frank Ruhl Libre", "David", "Times New Roman", serif;
+      line-height: 1.9;
+    }
+
+    .tray-card {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+    }
+
+    .tray-card:hover {
+      transform: translateY(-3px);
+    }
+
+    .tray-card.is-selected {
+      transform: translateY(-4px) scale(1.03);
+      box-shadow: 0 0 0 3px var(--primary), 0 10px 22px -6px rgba(0, 0, 0, 0.25);
+    }
+
+    .tray-card.is-dragging-source {
+      opacity: 0.28;
+      transform: scale(0.96);
+    }
+
+    .floating-ghost {
+      position: fixed;
+      z-index: 80;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(1.07) rotate(-2deg);
+      box-shadow: 0 18px 34px -8px rgba(0, 0, 0, 0.35);
+      opacity: 0.96;
+    }
+
+    .day-col {
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+
+    .day-col.drop-hover {
+      transform: translateY(-3px) scale(1.015);
+      box-shadow: 0 0 0 3px var(--primary), 0 12px 24px -8px rgba(0, 0, 0, 0.22);
+    }
+
+    .day-col.hint-pulse {
+      animation: hintPulse 0.7s ease-in-out 3;
+    }
+
+    .placed-pop {
+      animation: popIn 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .wiggle-wrong {
+      animation: wiggleWrong 0.42s ease-in-out;
+    }
+
+    .quiz-btn-hover:hover {
+      transform: translateY(-2px);
+    }
+
+    @keyframes popIn {
+      0% {
+        transform: scale(0.6);
+        opacity: 0;
+      }
+      75% {
+        transform: scale(1.07);
+        opacity: 1;
+      }
+      100% {
+        transform: scale(1);
+        opacity: 1;
+      }
+    }
+
+    @keyframes wiggleWrong {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px) rotate(-2deg); }
+      40% { transform: translateX(8px) rotate(2deg); }
+      60% { transform: translateX(-6px) rotate(-1deg); }
+      80% { transform: translateX(6px) rotate(1deg); }
+    }
+
+    @keyframes hintPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 2px var(--warning);
+        transform: scale(1);
+      }
+      50% {
+        box-shadow: 0 0 0 6px var(--warning);
+        transform: scale(1.025);
+      }
+    }
+
+    @keyframes confettiFall {
+      0% {
+        transform: translateY(-20px) rotate(0deg);
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(105vh) rotate(540deg);
+        opacity: 0;
+      }
+    }
+
+    .confetti-piece {
+      position: fixed;
+      top: -16px;
+      z-index: 95;
+      pointer-events: none;
+      border-radius: 3px;
+      animation: confettiFall linear forwards;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div id="confetti-layer" aria-hidden="true"></div>
+
+  <div class="max-w-7xl mx-auto px-3 sm:px-5 py-4 space-y-4">
+    <!-- Header & Stage Map -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 sm:p-4 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="brand-icon" class="w-11 h-11 rounded-xl bg-[var(--content)] border border-[var(--card-border)] flex items-center justify-center shrink-0"></div>
+          <div class="min-w-0">
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-[var(--foreground)] leading-snug">
+              משחק התורה לילדים – מסע הבריאה
+            </h1>
+            <p class="text-xs sm:text-sm text-[var(--muted-foreground)]">
+              שלב 1: בראשית פרקים א׳–ב׳ • גוררים או מקישים כדי למקם כל פלא ביום המתאים
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-story" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[var(--content)] hover:opacity-90 border border-[var(--card-border)] text-[var(--foreground)] transition cursor-pointer">
+            <span>📖</span>
+            <span>סיפור הבריאה</span>
+          </button>
+          <button id="btn-hint" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[var(--content)] hover:opacity-90 border border-[var(--card-border)] text-[var(--foreground)] transition cursor-pointer">
+            <span>💡</span>
+            <span>רמז</span>
+          </button>
+          <button id="btn-sound" type="button" aria-label="השתק או הפעל צלילים" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[var(--content)] hover:opacity-90 border border-[var(--card-border)] text-[var(--foreground)] transition cursor-pointer">
+            <span id="sound-icon">🔊</span>
+            <span id="sound-label" class="hidden sm:inline">צלילים</span>
+          </button>
+          <button id="btn-restart" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-95 transition cursor-pointer">
+            <span>🔄</span>
+            <span>התחל מחדש</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Stage Map Navigation -->
+      <div class="pt-2.5 border-t border-[var(--card-border)] flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="שלבי המשחק">
+          <button type="button" data-stage="1a" class="stage-tab inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer"></button>
+          <button type="button" data-stage="1b" class="stage-tab inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer"></button>
+          <button type="button" data-stage="1c" class="stage-tab inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer"></button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" data-future="תיבת נח (בראשית ו׳–ט׳)" class="future-stage inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--content)] border border-[var(--card-border)] text-[var(--muted-foreground)] opacity-80 hover:opacity-100 transition cursor-pointer">
+            <span>🔒</span>
+            <span>שלב 2: תיבת נח</span>
+          </button>
+          <button type="button" data-future="אברהם והאבות (בראשית י״ב)" class="future-stage inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--content)] border border-[var(--card-border)] text-[var(--muted-foreground)] opacity-80 hover:opacity-100 transition cursor-pointer">
+            <span>🔒</span>
+            <span>שלב 3: אברהם</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Discovery / Feedback Banner -->
+    <section id="feedback-banner" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 shadow-sm transition-all">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex items-start gap-3 min-w-0 flex-1">
+          <div id="feedback-badge" class="w-10 h-10 rounded-xl flex items-center justify-center text-lg shrink-0 bg-[var(--content)] border border-[var(--card-border)]">✨</div>
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <p id="feedback-title" class="text-sm sm:text-base font-extrabold text-[var(--foreground)]">מוכנים לברוא את העולם?</p>
+            </div>
+            <p id="feedback-body" class="text-xs sm:text-sm text-[var(--muted-foreground)] leading-relaxed">
+              גררו אייקון ממחסן הבריאה שלמטה אל היום המתאים בטבלה – או הקישו על אייקון ואז על היום!
+            </p>
+            <div id="verse-box" class="hidden pt-1.5">
+              <button id="btn-toggle-verse" type="button" class="text-xs font-bold text-[var(--link)] hover:underline cursor-pointer">
+                📖 הצג את הפסוק מהתורה
+              </button>
+              <div id="verse-content" class="hidden mt-1.5 p-2.5 rounded-xl bg-[var(--content)] border border-[var(--card-border)] text-sm sm:text-base torah-verse text-[var(--foreground)]"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 shrink-0 bg-[var(--content)] border border-[var(--card-border)] rounded-xl px-3 py-2">
+          <div class="text-center">
+            <div class="text-xs text-[var(--muted-foreground)]">התקדמות</div>
+            <div id="progress-readout" class="text-sm font-extrabold tabular-nums text-[var(--foreground)]">0 / 7</div>
+          </div>
+          <div class="w-px h-7 bg-[var(--card-border)]"></div>
+          <div class="text-center">
+            <div class="text-xs text-[var(--muted-foreground)]">ניסיונות שגויים</div>
+            <div id="mistakes-readout" class="text-sm font-extrabold tabular-nums text-[var(--foreground)]">0</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quiz Panel (Shown only in Stage 1c) -->
+    <section id="quiz-panel" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span id="quiz-counter" class="px-3 py-1 rounded-full text-xs font-bold bg-[var(--content)] border border-[var(--card-border)] text-[var(--foreground)]">שאלה 1 מתוך 7</span>
+        <button id="btn-quiz-verse" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--content)] border border-[var(--card-border)] text-[var(--link)] hover:opacity-90 transition cursor-pointer">
+          📖 רמז מהפסוק
+        </button>
+      </div>
+      <div class="flex flex-col sm:flex-row items-center gap-4">
+        <div id="quiz-icon" class="w-20 h-20 rounded-2xl bg-[var(--content)] border border-[var(--card-border)] flex items-center justify-center shrink-0"></div>
+        <div class="space-y-2 text-center sm:text-right flex-1">
+          <h2 id="quiz-question" class="text-base sm:text-lg font-extrabold text-[var(--foreground)] leading-snug"></h2>
+          <p class="text-xs sm:text-sm text-[var(--muted-foreground)]">הקישו על היום המתאים בטבלת ימות השבוע שלמטה!</p>
+          <div id="quiz-verse-clue" class="hidden p-2.5 rounded-xl bg-[var(--content)] border border-[var(--card-border)] text-sm sm:text-base torah-verse text-[var(--foreground)]"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7-Day Weekly Table (ראשון עד שבת) -->
+    <section aria-label="טבלת ימות השבוע">
+      <div id="days-grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5"></div>
+    </section>
+
+    <!-- Tray of Creation Icons (Shown in Stages 1a & 1b) -->
+    <section id="tray-section" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 sm:p-4 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <h2 class="text-sm sm:text-base font-extrabold text-[var(--foreground)]">
+            מחסן פלאי הבריאה
+          </h2>
+          <span id="tray-count-pill" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--content)] border border-[var(--card-border)] text-[var(--muted-foreground)]"></span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)]">
+          אפשר לגרור ישירות ליום בטבלה, או להקיש לבחירה ואז להקיש על היום
+        </p>
+      </div>
+      <div id="tray-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-2.5"></div>
+    </section>
+  </div>
+
+  <!-- Story & Verses Modal -->
+  <div id="story-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="story-modal-title">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl max-w-3xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="p-4 border-b border-[var(--card-border)] flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <span class="text-xl">📖</span>
+          <h2 id="story-modal-title" class="text-base sm:text-lg font-extrabold text-[var(--foreground)]">סיפור הבריאה – בראשית א׳–ב׳</h2>
+        </div>
+        <button id="btn-close-story" type="button" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-[var(--content)] border border-[var(--card-border)] text-[var(--foreground)] hover:opacity-90 cursor-pointer">
+          סגור ✕
+        </button>
+      </div>
+
+      <div class="px-4 pt-3 pb-2 border-b border-[var(--card-border)] flex items-center gap-2">
+        <button type="button" data-story-tab="kid" class="story-tab-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer">
+          סיפור לילדים
+        </button>
+        <button type="button" data-story-tab="verses" class="story-tab-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer">
+          הפסוקים מהתורה
+        </button>
+      </div>
+
+      <div id="story-modal-body" class="p-4 overflow-y-auto space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- Stage Completion Celebration Modal -->
+  <div id="complete-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="complete-title">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-3xl max-w-md w-full p-6 text-center space-y-4 shadow-2xl">
+      <div id="complete-stars" class="text-4xl tracking-widest">⭐⭐⭐</div>
+      <h2 id="complete-title" class="text-xl sm:text-2xl font-extrabold text-[var(--foreground)]">כל הכבוד! השלמתם את השלב!</h2>
+      <p id="complete-subtitle" class="text-sm text-[var(--muted-foreground)] leading-relaxed"></p>
+      <div class="p-3 rounded-2xl bg-[var(--content)] border border-[var(--card-border)] torah-verse text-base sm:text-lg text-[var(--foreground)]">
+        ״וַיַּרְא אֱלֹהִים אֶת כָּל אֲשֶׁר עָשָׂה וְהִנֵּה טוֹב מְאֹד״
+      </div>
+      <div class="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+        <button id="btn-next-stage" type="button" class="px-4 py-2.5 rounded-xl text-sm font-bold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-95 transition cursor-pointer">
+          המשך לשלב הבא 🚀
+        </button>
+        <button id="btn-replay-stage" type="button" class="px-4 py-2.5 rounded-xl text-sm font-bold bg-[var(--content)] border border-[var(--card-border)] text-[var(--foreground)] hover:opacity-90 transition cursor-pointer">
+          שחקו שוב 🔄
+        </button>
+        <button id="btn-close-complete" type="button" class="px-4 py-2.5 rounded-xl text-sm font-bold bg-transparent text-[var(--muted-foreground)] hover:underline cursor-pointer">
+          צפה בטבלה
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // Apply a warm kid-friendly theme automatically when opened locally outside the host iframe
+      (function ensureStandaloneTheme() {
+        const rootStyle = getComputedStyle(document.documentElement);
+        if (!rootStyle.getPropertyValue("--background").trim()) {
+          const defaults = {
+            "--background": "#fffbeb",
+            "--card": "#ffffff",
+            "--content": "#fefce8",
+            "--border": "#fde68a",
+            "--card-border": "#fde68a",
+            "--foreground": "#1e293b",
+            "--muted-foreground": "#475569",
+            "--primary": "#d97706",
+            "--primary-foreground": "#ffffff",
+            "--link": "#2563eb",
+            "--success": "#16a34a",
+            "--warning": "#d97706",
+            "--error": "#dc2626"
+          };
+          Object.keys(defaults).forEach((k) => {
+            document.documentElement.style.setProperty(k, defaults[k]);
+          });
+        }
+      })();
+
+      // ------------------------------------------------------------------
+      // 1. Handcrafted Inline SVG Icon Dictionary (16 unique illustrations)
+      // ------------------------------------------------------------------
+      const SVG_ICONS = {
+        brand: `
+          <svg viewBox="0 0 64 64" class="w-8 h-8" aria-hidden="true">
+            <rect x="10" y="12" width="44" height="40" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="3"/>
+            <path d="M32 14 V50" stroke="#d97706" stroke-width="2.5"/>
+            <path d="M16 22 H27 M16 29 H27 M16 36 H25" stroke="#b45309" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M37 22 H48 M37 29 H48 M37 36 H46" stroke="#b45309" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M32 4 L34 10 L40 12 L34 14 L32 20 L30 14 L24 12 L30 10 Z" fill="#f59e0b"/>
+          </svg>
+        `,
+
+        // Day 1: Pure golden light rays vs deep darkness (NO sun or moon disk!)
+        light_dark: `
+          <svg viewBox="0 0 64 64" class="w-12 h-12" aria-hidden="true">
+            <circle cx="32" cy="32" r="27" fill="#1e293b" stroke="#cbd5e1" stroke-width="2.5"/>
+            <path d="M32 5 A27 27 0 0 1 32 59 Z" fill="#fef08a"/>
+            <path d="M32 5 L32 59" stroke="#f59e0b" stroke-width="2.5"/>
+            <!-- Pure light rays on the light side -->
+            <path d="M38 32 L54 22 M38 32 L56 32 M38 32 L54 42 M37 22 L49 13 M37 42 L49 51" stroke="#f59e0b" stroke-width="3.2" stroke-linecap="round"/>
+            <circle cx="38" cy="32" r="6" fill="#fde047"/>
+            <!-- Soft waves / void shadows on dark side -->
+            <path d="M12 24 Q18 20 25 24 M11 35 Q18 31 26 35 M14 45 Q20 42 26 45" fill="none" stroke="#64748b" stroke-width="2.6" stroke-linecap="round"/>
+          </svg>
+        `,
+
+        // Day 2: Sky dome + clouds above + ocean waves below
+        sky: `
+          <svg viewBox="0 0 64 64" class="w-12 h-12" aria-hidden="true">
+            <rect x="5" y="7" width="54" height="50" rx="14" fill="#bae6fd" stroke="#0284c7" stroke-width="2.5"/>
+            <!-- Upper waters / clouds -->
+            <path d="M15 24 Q15 16 23 16 Q26 11 33 13 Q39 11 42 17 Q49 17 49 24 Z" fill="#ffffff" stroke="#7dd3fc" stroke-width="1.8"/>
+            <!-- Firmament arc -->
+            <path d="M7 35 Q32 28 57 35" fill="none" stroke="#0284c7" stroke-width="2.5" stroke-dasharray="4 3"/>
+            <!-- Lower ocean waters -->
+            <path d="M6 42 Q14 38 22 42 T38 42 T58 42 L58 52 Q58 56 54 56 L10 56 Q6 56 6 52 Z" fill="#0ea5e9"/>
+            <path d="M10 49 Q18 46 26 49 T42 49 T55 49" fill="none" stroke="#e0f2fe" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        `,
+
+        // Day 3 (1a combined): Land, sea, tree & grass
+        land_plants: `
+          <svg viewBox="0 0 64 64" class="w-12 h-12" aria-hidden="true">
+            <rect x="5" y="7" width="54" height="50" rx="14" fill="#dcfce7" stroke="#16a34a" stroke-width="2.5"/>
+            <!-- Water bottom-left -->
+            <path d="M6 43 Q19 39 32 45 L32 56 L10 56 Q6 56 6 52 Z" fill="#38bdf8"/>
+            <!-- Green island -->
+            <path d="M22 46 Q38 34 58 44 L58 52 Q58 56 54 56 L22 56 Z" fill="#22c55e"/>
+            <!-- Tree trunk & canopy -->
+            <rect x="40" y="29" width="5" height="14" rx="2" fill="#92400e"/>
+            <circle cx="42.5" cy="23" r="10" fill="#15803d"/>
+            <circle cx="37" cy="25" r="6.5" fill="#16a34a"/>
+            <circle cx="48" cy="25" r="6.5" fill="#16a34a"/>
+            <!-- Fruits -->
+            <circle cx="38" cy="21" r="2.2" fill="#ef4444"/>
+            <circle cx="46" cy="22" r="2.2" fill="#f97316"/>
+            <circle cx="42" cy="27" r="2.2" fill="#ef4444"/>
+            <!-- Grass tuft -->
+            <path d="M29 44 L26 37 M31 44 L31 36 M33 44 L36 38" stroke="#15803d" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        `,
+
+        // Day 4 (1a combined): Smiling Sun, Crescent Moon & Stars
+        sun_moon_stars: `
+          <svg viewBox="0 0 64 64" class="w-12 h-12" aria-hidden="true">
+            <rect x="5" y="7" width="54" height="50" rx="14" fill="#1e3a8a" stroke="#3b82f6" stroke-width="2.5"/>
+            <!-- Sun -->
+            <circle cx="23" cy="27" r="10" fill="#facc15" stroke="#f59e0b" stroke-width="2"/>
+            <path d="M23 12 V15 M23 39 V42 M8 27 H11 M35 27 H38 M13 17 L15 19 M31 35 L33 37 M33 17 L31 19 M15 35 L13 37" stroke="#fde047" stroke-width="2.2" stroke-linecap="round"/>
+            <!-- Crescent Moon -->
+            <path d="M46 16 A10 10 0 1 0 53 33 A7.5 7.5 0 1 1 46 16 Z" fill="#fef08a"/>
+            <!-- Stars -->
+            <path d="M47 43 L48.5 46.5 L52 48 L48.5 49.5 L47 53 L45.5 49.5 L42 48 L45.5 46.5 Z" fill="#ffffff"/>
+            <circle cx="17" cy="48" r="2" fill="#fde047"/>
+            <circle cx="35" cy="46" r="1.7" fill="#ffffff"/>
+          </svg>
+        `,
+
+        // Day 5 (1a combined): Fish & Bird
+        fish_birds: `
+          <svg viewBox="0 0 64 64" class="w-12 h-12" aria-hidden="true">
+            <rect x="5" y="7" width="54" height="50" rx="14" fill="#e0f2fe" stroke="#06b6d4" stroke-width="2.5"/>
+            <!-- Water -->
+            <path d="M6 37 Q18 33 32 37 T58 37 L58 52 Q58 56 54 56 L10 56 Q6 56 6 52 Z" fill="#06b6d4"/>
+            <!-- Cute Fish -->
+            <ellipse cx="30" cy="46" rx="10" ry="5.5" fill="#f97316"/>
+            <polygon points="39,46 47,41 47,51" fill="#fb923c"/>
+            <circle cx="24.5" cy="45" r="1.5" fill="#0f172a"/>
+            <!-- Flying Bird -->
+            <path d="M16 21 Q23 13 31 20 Q39 13 46 21 Q38 18 31 24 Q24 18 16 21 Z" fill="#3b82f6" stroke="#1d4ed8" stroke-width="1.5"/>
+            <circle cx="31" cy="23" r="3.5" fill="#60a5fa"/>
+            <polygon points="27,23 23,24.5 27,26" fill="#f59e0b"/>
+          </svg>
+        `,
+
+        // Day 6 (1a combined): Friendly Lion/Animal + Smiling Human
+        animals_human: `
+          <svg viewBox="0 0 64 64" class="w-12 h-12" aria-hidden="true">
+            <rect x="5" y="7" width="54" height="50" rx="14" fill="#ffedd5" stroke="#f97316" stroke-width="2.5"/>
+            <!-- Lion -->
+            <circle cx="21" cy="36" r="9.5" fill="#d97706"/>
+            <circle cx="21" cy="36" r="6.5" fill="#fbbf24"/>
+            <circle cx="18.8" cy="35" r="1.2" fill="#1e293b"/>
+            <circle cx="23.2" cy="35" r="1.2" fill="#1e293b"/>
+            <path d="M19 38.5 Q21 40.5 23 38.5" fill="none" stroke="#78350f" stroke-width="1.5" stroke-linecap="round"/>
+            <!-- Smiling Human -->
+            <circle cx="43" cy="24" r="7" fill="#fed7aa" stroke="#ea580c" stroke-width="1.5"/>
+            <path d="M36 22 Q43 14 50 22" fill="#78350f"/>
+            <circle cx="40.5" cy="24" r="1.1" fill="#1e293b"/>
+            <circle cx="45.5" cy="24" r="1.1" fill="#1e293b"/>
+            <path d="M40.5 27 Q43 29.5 45.5 27" fill="none" stroke="#9a3412" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M34 48 C34 36 52 36 52 48 Z" fill="#16a34a"/>
+          </svg>
+        `,
+
+        // Day 7: Glowing Shabbat Candles & Braided Challah
+        shabbat: `
+          <svg viewBox="0 0 64 64" class="w-12 h-12" aria-hidden="true">
+            <rect x="5" y="7" width="54" height="50" rx="14" fill="#fef9c3" stroke="#eab308" stroke-width="2.5"/>
+            <!-- Candle 1 -->
+            <rect x="17" y="28" width="7" height="19" rx="2" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+            <path d="M20.5 16 Q24 22 20.5 26 Q17 22 20.5 16 Z" fill="#f97316"/>
+            <circle cx="20.5" cy="22" r="2" fill="#fde047"/>
+            <!-- Candle 2 -->
+            <rect x="40" y="28" width="7" height="19" rx="2" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+            <path d="M43.5 16 Q47 22 43.5 26 Q40 22 43.5 16 Z" fill="#f97316"/>
+            <circle cx="43.5" cy="22" r="2" fill="#fde047"/>
+            <!-- Challah -->
+            <ellipse cx="32" cy="48" rx="15" ry="6.5" fill="#d97706"/>
+            <path d="M22 46 Q27 42 32 46 T42 46" fill="none" stroke="#fef3c7" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        `,
+
+        // Stage 1b specialized icons
+        land_sea: `
+          <svg viewBox="0 0 64 64" class="w-12 h-12" aria-hidden="true">
+            <rect x="5" y="7" width="54" height="50" rx="14" fill="#e0f2fe" stroke="#0ea5e9" stroke-width="2.5"/>
+            <path d="M6 36 Q18 32 32 36 T58 36 L58 52 Q58 56 54 56 L10 56 Q6 56 6 52 Z" fill="#0284c7"/>
+            <path d="M12 45 Q22 41 32 45 T52 45" fill="none" stroke="#bae6fd" stroke-width="2.2" stroke-linecap="round"/>
+            <!-- Sandy/green dry land rising -->
+            <path d="M16 38 Q32 18 48 38 Z" fill="#84cc16" stroke="#4d7c0f" stroke-width="2"/>
+            <path d="M24 34 Q32 25 40 34" fill="none" stroke="#fef08a" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        `,
+
+        trees_grass: `
+          <svg viewBox="0 0 64 64" class="w-12 h-12" aria-hidden="true">
+            <rect x="5" y="7" width="54" height="50" rx="14" fill="#dcfce7" stroke="#22c55e" stroke-width="2.5"/>
+            <rect x="29" y="34" width="6" height="17" rx="2" fill="#78350f"/>
+            <circle cx="32" cy="24" r="12" fill="#16a34a"/>
+            <circle cx="24" cy="27" r="7.5" fill="#22c55e"/>
+            <circle cx="40" cy="27" r="7.5" fill="#22c55e"/>
+            <circle cx="27" cy="21" r="2.5" fill="#ef4444"/>
+            <circle cx="36" cy="20" r="2.5" fill="#f97316"/>
+            <circle cx="33" cy="29" r="2.5" fill="#ef4444"/>
+            <path d="M14 51 L12 42 M17 51 L18 41 M47 51 L45 42 M50 51 L52 43" stroke="#15803d" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="15" cy="41" r="2" fill="#f43f5e"/>
+            <circle cx="49" cy="41" r="2" fill="#facc15"/>
+          </svg>
+        `,
+
+        sun: `
+          <svg viewBox="0 0 64 64" class="w-12 h-12" aria-hidden="true">
+            <rect x="5" y="7" width="54" height="50" rx="14" fill="#fef3c7" stroke="#f59e0b" stroke-width="2.5"/>
+            <circle cx="32" cy="32" r="13" fill="#facc15" stroke="#ea580c" stroke-width="2.2"/>
+            <path d="M32 12 V16 M32 48 V52 M12 32 H16 M48 32 H52 M18 18 L21 21 M43 43 L46 46 M46 18 L43 21 M21 43 L18 46" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="27.5" cy="30" r="1.5" fill="#78350f"/>
+            <circle cx="36.5" cy="30" r="1.5" fill="#78350f"/>
+            <path d="M27.5 35.5 Q32 39.5 36.5 35.5" fill="none" stroke="#78350f" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        `,
+
+        moon_stars: `
+          <svg viewBox="0 0 64 64" class="w-12 h-12" aria-hidden="true">
+            <rect x="5" y="7" width="54" height="50" rx="14" fill="#1e293b" stroke="#3b82f6" stroke-width="2.5"/>
+            <path d="M29 17 A13 13 0 1 0 38 40 A10 10 0 1 1 29 17 Z" fill="#fef08a"/>
+            <path d="M44 19 L46 23 L50 25 L46 27 L44 31 L42 27 L38 25 L42 23 Z" fill="#ffffff"/>
+            <path d="M45 38 L46.5 41 L49.5 42.5 L46.5 44 L45 47 L43.5 44 L40.5 42.5 L43.5 41 Z" fill="#fde047"/>
+            <circle cx="17" cy="45" r="2" fill="#ffffff"/>
+          </svg>
+        `,
+
+        sea_creatures: `
+          <svg viewBox="0 0 64 64" class="w-12 h-12" aria-hidden="true">
+            <rect x="5" y="7" width="54" height="50" rx="14" fill="#cffafe" stroke="#06b6d4" stroke-width="2.5"/>
+            <path d="M6 34 Q18 30 32 34 T58 34 L58 52 Q58 56 54 56 L10 56 Q6 56 6 52 Z" fill="#0891b2"/>
+            <!-- Big whale / giant sea creature -->
+            <path d="M14 43 Q14 31 28 31 Q39 31 43 40 L51 35 L49 44 L53 48 Q42 50 32 50 Q14 50 14 43 Z" fill="#38bdf8" stroke="#0369a1" stroke-width="1.8"/>
+            <circle cx="21" cy="40" r="1.8" fill="#0f172a"/>
+            <!-- Water spout -->
+            <path d="M26 30 Q23 22 19 23 M27 30 Q30 22 34 23" fill="none" stroke="#0284c7" stroke-width="2" stroke-linecap="round"/>
+            <!-- Small orange fish -->
+            <ellipse cx="44" cy="23" rx="6" ry="3.5" fill="#fb923c"/>
+            <polygon points="49,23 54,20 54,26" fill="#f97316"/>
+          </svg>
+        `,
+
+        birds: `
+          <svg viewBox="0 0 64 64" class="w-12 h-12" aria-hidden="true">
+            <rect x="5" y="7" width="54" height="50" rx="14" fill="#e0f2fe" stroke="#38bdf8" stroke-width="2.5"/>
+            <!-- Cheerful Blue Bird -->
+            <circle cx="30" cy="34" r="9" fill="#3b82f6"/>
+            <path d="M25 32 Q14 20 12 29 Q18 35 25 36 Z" fill="#60a5fa"/>
+            <path d="M35 32 Q46 20 48 29 Q42 35 35 36 Z" fill="#60a5fa"/>
+            <circle cx="33" cy="31" r="1.4" fill="#0f172a"/>
+            <polygon points="39,33 44,35 39,37" fill="#f59e0b"/>
+            <!-- Distant bird V -->
+            <path d="M16 19 Q20 14 24 19 Q28 14 32 19" fill="none" stroke="#0284c7" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M40 16 Q43 12 46 16 Q49 12 52 16" fill="none" stroke="#0284c7" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        `,
+
+        wild_animals: `
+          <svg viewBox="0 0 64 64" class="w-12 h-12" aria-hidden="true">
+            <rect x="5" y="7" width="54" height="50" rx="14" fill="#fef3c7" stroke="#d97706" stroke-width="2.5"/>
+            <!-- Lion -->
+            <circle cx="23" cy="31" r="10.5" fill="#b45309"/>
+            <circle cx="23" cy="31" r="7" fill="#fbbf24"/>
+            <circle cx="20.5" cy="29.5" r="1.3" fill="#1e293b"/>
+            <circle cx="25.5" cy="29.5" r="1.3" fill="#1e293b"/>
+            <polygon points="21.5,32 24.5,32 23,34" fill="#78350f"/>
+            <!-- Cute Sheep / Lamb -->
+            <circle cx="44" cy="38" r="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.6"/>
+            <circle cx="44" cy="38" r="4.5" fill="#fde68a"/>
+            <circle cx="42.5" cy="37.5" r="1" fill="#1e293b"/>
+            <circle cx="45.5" cy="37.5" r="1" fill="#1e293b"/>
+            <rect x="40" y="45" width="2.5" height="5" rx="1" fill="#475569"/>
+            <rect x="46" y="45" width="2.5" height="5" rx="1" fill="#475569"/>
+          </svg>
+        `,
+
+        creepers: `
+          <svg viewBox="0 0 64 64" class="w-12 h-12" aria-hidden="true">
+            <rect x="5" y="7" width="54" height="50" rx="14" fill="#ecfccb" stroke="#65a30d" stroke-width="2.5"/>
+            <!-- Cute Turtle -->
+            <path d="M13 43 A11 11 0 0 1 35 43 Z" fill="#15803d"/>
+            <circle cx="38" cy="40" r="4" fill="#4ade80"/>
+            <circle cx="39.5" cy="39" r="1" fill="#0f172a"/>
+            <rect x="16" y="43" width="3.5" height="4" rx="1.5" fill="#4ade80"/>
+            <rect x="29" y="43" width="3.5" height="4" rx="1.5" fill="#4ade80"/>
+            <!-- Cute Ladybug -->
+            <circle cx="46" cy="24" r="6" fill="#ef4444"/>
+            <path d="M46 18 V30" stroke="#0f172a" stroke-width="1.8"/>
+            <circle cx="43.5" cy="23" r="1.2" fill="#0f172a"/>
+            <circle cx="48.5" cy="25" r="1.2" fill="#0f172a"/>
+            <circle cx="46" cy="18" r="2.6" fill="#0f172a"/>
+            <!-- Butterfly -->
+            <ellipse cx="19" cy="22" rx="4.5" ry="6" fill="#f97316"/>
+            <ellipse cx="26" cy="22" rx="4.5" ry="6" fill="#fb923c"/>
+            <rect x="21.5" y="17" width="2" height="10" rx="1" fill="#78350f"/>
+          </svg>
+        `,
+
+        humans: `
+          <svg viewBox="0 0 64 64" class="w-12 h-12" aria-hidden="true">
+            <rect x="5" y="7" width="54" height="50" rx="14" fill="#ffedd5" stroke="#ea580c" stroke-width="2.5"/>
+            <!-- Adam -->
+            <circle cx="23" cy="25" r="6.5" fill="#fed7aa" stroke="#ea580c" stroke-width="1.4"/>
+            <path d="M16.5 23 Q23 15 29.5 23" fill="#78350f"/>
+            <circle cx="21" cy="25" r="1" fill="#1e293b"/>
+            <circle cx="25" cy="25" r="1" fill="#1e293b"/>
+            <path d="M21 28 Q23 30 25 28" fill="none" stroke="#9a3412" stroke-width="1.4" stroke-linecap="round"/>
+            <path d="M14 49 C14 36 32 36 32 49 Z" fill="#2563eb"/>
+            <!-- Eve -->
+            <circle cx="41" cy="26" r="6.5" fill="#fed7aa" stroke="#ea580c" stroke-width="1.4"/>
+            <path d="M33.5 26 Q41 14 48.5 26 L49 34 L33 34 Z" fill="#92400e"/>
+            <circle cx="41" cy="26" r="5.5" fill="#fed7aa"/>
+            <circle cx="39" cy="26" r="1" fill="#1e293b"/>
+            <circle cx="43" cy="26" r="1" fill="#1e293b"/>
+            <path d="M39 29 Q41 31 43 29" fill="none" stroke="#9a3412" stroke-width="1.4" stroke-linecap="round"/>
+            <path d="M33 49 C33 37 49 37 49 49 Z" fill="#16a34a"/>
+          </svg>
+        `
+      };
+
+      let svgRenderCounter = 0;
+      function renderSvg(key, extraClass) {
+        const raw = SVG_ICONS[key] || SVG_ICONS.brand;
+        svgRenderCounter += 1;
+        if (!extraClass) return raw;
+        return raw.replace(/class="([^"]*)"/, `class="${extraClass}"`);
+      }
+
+      // ------------------------------------------------------------------
+      // 2. Days Data (Genesis 1–2 / בראשית א׳–ב׳)
+      // ------------------------------------------------------------------
+      const DAYS = [
+        {
+          day: 1,
+          short: "א׳",
+          name: "יום ראשון",
+          tint: "rgba(245, 158, 11, 0.16)",
+          accent: "#f59e0b",
+          doneText: "כִּי טוֹב! ✨",
+          iconKey: "light_dark",
+          kidSummary: "אלוהים ברא את האור והפריד בינו לבין החושך – וכך נוצרו היום והלילה.",
+          storyText: "בראשית הכול, עוד לפני שהיה משהו בעולם, אלוהים יצר מאפס את השמיים ואת כדור הארץ. בהתחלה הארץ הייתה ריקה וחסרת צורה, חושך מוחלט עטף את האוקיינוסים העמוקים, ורוח מאת ה׳ ריחפה מעל המים. הצעד הראשון בבריאה היה יצירת האור: אלוהים פשוט אמר שיהיה אור, והאור הופיע מיד. אלוהים ראה שהאור מועיל וטוב לעולם, והפריד בינו לבין החושך כדי שיהיה סדר. אלוהים קבע שהזמן המואר ייקרא 'יום' והזמן החשוך ייקרא 'לילה'. כך הסתיים הערב והגיע הבוקר – וזה היה היום הראשון לבריאה.",
+          verses: "בְּרֵאשִׁית בָּרָא אֱלֹהִים אֵת הַשָּׁמַיִם וְאֵת הָאָרֶץ׃ וְהָאָרֶץ הָיְתָה תֹהוּ וָבֹהוּ וְחֹשֶׁךְ עַל פְּנֵי תְהוֹם וְרוּחַ אֱלֹהִים מְרַחֶפֶת עַל פְּנֵי הַמָּיִם׃ וַיֹּאמֶר אֱלֹהִים יְהִי אוֹר וַיְהִי אוֹר׃ וַיַּרְא אֱלֹהִים אֶת הָאוֹר כִּי טוֹב וַיַּבְדֵּל אֱלֹהִים בֵּין הָאוֹר וּבֵין הַחֹשֶׁךְ׃ וַיִּקְרָא אֱלֹהִים לָאוֹר יוֹם וְלַחֹשֶׁךְ קָרָא לָיְלָה וַיְהִי עֶרֶב וַיְהִי בֹקֶר יוֹם אֶחָד׃"
+        },
+        {
+          day: 2,
+          short: "ב׳",
+          name: "יום שני",
+          tint: "rgba(14, 165, 233, 0.16)",
+          accent: "#0ea5e9",
+          doneText: "נִפְלָא! ☁️",
+          iconKey: "sky",
+          kidSummary: "אלוהים יצר את הרקיע העצום – השמיים – שהפריד בין המים שלמעלה למים שלמטה.",
+          storyText: "לאחר מכן תכנן אלוהים ליצור רקיע (שכבת אוויר ושמיים) שיפריד בין המים שלמעלה למים שלמטה. ואכן אלוהים יצר את הרקיע העצום, והפריד דרכו בין המים שנמצאים מעליו בעננים ובשמיים לבין המים שמתחתיו על פני הארץ. אלוהים קרא לרקיע הזה בשם 'שמיים'. עבר ערב והגיע בוקר נוסף – וכך הושלם היום השני.",
+          verses: "וַיֹּאמֶר אֱלֹהִים יְהִי רָקִיעַ בְּתוֹךְ הַמָּיִם וִיהִי מַבְדִּיל בֵּין מַיִם לָמָיִם׃ וַיַּעַשׂ אֱלֹהִים אֶת הָרָקִיעַ וַיַּבְדֵּל בֵּין הַמַּיִם אֲשֶׁר מִתַּחַת לָרָקִיעַ וּבֵין הַמַּיִם אֲשֶׁר מֵעַל לָרָקִיעַ וַיְהִי כֵן׃ וַיִּקְרָא אֱלֹהִים לָרָקִיעַ שָׁמָיִם וַיְהִי עֶרֶב וַיְהִי בֹקֶר יוֹם שֵׁנִי׃"
+        },
+        {
+          day: 3,
+          short: "ג׳",
+          name: "יום שלישי",
+          tint: "rgba(34, 197, 94, 0.16)",
+          accent: "#22c55e",
+          doneText: "טוֹב מְאֹד! 🌿",
+          iconKey: "land_plants",
+          kidSummary: "המים התנקזו לימים, היבשה נחשפה והאדמה הצמיחה עשבים ועצי פרי עם זרעים.",
+          storyText: "כדי שיהיה מקום לחיות עליו, ציווה אלוהים שהמים שעל הארץ יתנקזו למקום אחד וכך תיחשף היבשה. אלוהים קרא ליבשה 'ארץ' ולמאגרי המים קרא 'ימים', והוא היה מרוצה מאוד מהתוצאה הטובה. אלוהים הורה לאדמה להצמיח את כל עולם הצומח: עשבים שמייצרים זרעים ועצי פרי שבפירותיהם יש זרעים להמשכיות של כל מין ומין. האדמה מיד הצמיחה עשבים ועצי פרי מגוונים עם זרעים מסודרים לפי סוגם, ואלוהים ראה שזה טוב מאוד. חלף הערב והגיע הבוקר – וכך הסתיים היום השלישי שבו נוצרו היבשה והצמחייה.",
+          verses: "וַיֹּאמֶר אֱלֹהִים יִקָּווּ הַמַּיִם מִתַּחַת הַשָּׁמַיִם אֶל מָקוֹם אֶחָד וְתֵרָאֶה הַיַּבָּשָׁה וַיְהִי כֵן׃ וַיִּקְרָא אֱלֹהִים לַיַּבָּשָׁה אֶרֶץ וּלְמִקְוֵה הַמַּיִם קָרָא יַמִּים וַיַּרְא אֱלֹהִים כִּי טוֹב׃ וַיֹּאמֶר אֱלֹהִים תַּדְשֵׁא הָאָרֶץ דֶּשֶׁא עֵשֶׂב מַזְרִיעַ זֶרַע עֵץ פְּרִי עֹשֶׂה פְּרִי לְמִינוֹ אֲשֶׁר זַרְעוֹ בוֹ עַל הָאָרֶץ וַיְהִי כֵן׃ וַתּוֹצֵא הָאָרֶץ דֶּשֶׁא עֵשֶׂב מַזְרִיעַ זֶרַע לְמִינֵהוּ וְעֵץ עֹשֶׂה פְּרִי אֲשֶׁר זַרְעוֹ בוֹ לְמִינֵהוּ וַיַּרְא אֱלֹהִים כִּי טוֹב׃ וַיְהִי עֶרֶב וַיְהִי בֹקֶר יוֹם שְׁלִישִׁי׃"
+        },
+        {
+          day: 4,
+          short: "ד׳",
+          name: "יום רביעי",
+          tint: "rgba(59, 130, 246, 0.16)",
+          accent: "#3b82f6",
+          doneText: "כִּי טוֹב! ✨",
+          iconKey: "sun_moon_stars",
+          kidSummary: "אלוהים הציב בשמיים את השמש שתאיר ביום, את הירח שיאיר בלילה ואת הכוכבים.",
+          storyText: "אלוהים החליט להציב גופי אור בשמיים שיבחינו בבירור בין יום ללילה, ויעזרו לבני האדם למדוד זמנים, חגים, עונות, ימים ושנים. אלוהים פקד שהמאורות הללו יזהרו בשמיים וישלחו אור אל כדור הארץ, וכך אכן קרה. הוא יצר את שני המאורות המרכזיים – השמש שתאיר ותשלוט ביום והירח שיאיר בלילה – וגם את כל אינספור הכוכבים. אלוהים מיקם את השמש, הירח והכוכבים ברקיע השמיים כדי שיאירו את העולם מלמעלה. תפקידם של המאורות הוא לנהל את סדר היום והלילה ולהבדיל בין אור לחושך, ואלוהים ראה שהמערכת פועלת מצוין. הגיע הערב ואחריו הבוקר – וזה היה היום הרביעי לבריאה.",
+          verses: "וַיֹּאמֶר אֱלֹהִים יְהִי מְאֹרֹת בִּרְקִיעַ הַשָּׁמַיִם לְהַבְדִּיל בֵּין הַיּוֹם וּבֵין הַלָּיְלָה וְהָיוּ לְאֹתֹת וּלְמוֹעֲדִים וּלְיָמִים וְשָׁנִים׃ וְהָיוּ לִמְאוֹרֹת בִּרְקִיעַ הַשָּׁמַיִם לְהָאִיר עַל הָאָרֶץ וַיְהִי כֵן׃ וַיַּעַשׂ אֱלֹהִים אֶת שְׁנֵי הַמְּאֹרֹת הַגְּדֹלִים אֶת הַמָּאוֹר הַגָּדֹל לְמֶמְשֶׁלֶת הַיּוֹם וְאֶת הַמָּאוֹר הַקָּטֹן לְמֶמְשֶׁלֶת הַלַּיְלָה וְאֵת הַכּוֹכָבִים׃ וַיִּתֵּן אֹתָם אֱלֹהִים בִּרְקִיעַ הַשָּׁמָיִם לְהָאִיר עַל הָאָרֶץ׃ וְלִמְשֹׁל בַּיּוֹם וּבַלַּיְלָה וּלֲהַבְדִּיל בֵּין הָאוֹר וּבֵין הַחֹשֶׁךְ וַיַּרְא אֱלֹהִים כִּי טוֹב׃ וַיְהִי עֶרֶב וַיְהִי בֹקֶר יוֹם רְבִיעִי׃"
+        },
+        {
+          day: 5,
+          short: "ה׳",
+          name: "יום חמישי",
+          tint: "rgba(6, 182, 212, 0.16)",
+          accent: "#06b6d4",
+          doneText: "כִּי טוֹב! 🐟",
+          iconKey: "fish_birds",
+          kidSummary: "המים התמלאו בתנינים גדולים ודגים, והשמיים התמלאו בציפורים ועופות כנף.",
+          storyText: "עכשיו הגיע תור בעלי החיים: אלוהים אמר שהמים יתמלאו ביצורים שוחים ושציפורים יעופו באוויר מעל הארץ. אלוהים ברא יצורי ים ענקיים ואת כל הדגים ובעלי החיים הימיים למיניהם, וכן את כל סוגי העופות, וראה שהכול טוב. אלוהים נתן להם ברכה מיוחדת להתרבות, כדי שדגים ימלאו את הימים וציפורים יתרבו על פני היבשה. הסתיים הערב והגיע הבוקר – וזה היה היום החמישי.",
+          verses: "וַיֹּאמֶר אֱלֹהִים יִשְׁרְצוּ הַמַּיִם שֶׁרֶץ נֶפֶשׁ חַיָּה וְעוֹף יְעוֹפֵף עַל הָאָרֶץ עַל פְּנֵי רְקִיעַ הַשָּׁמָיִם׃ וַיִּבְרָא אֱלֹהִים אֶת הַתַּנִּינִם הַגְּדֹלִים וְאֵת כָּל נֶפֶשׁ הַחַיָּה הָרֹמֶשֶׂת אֲשֶׁר שָׁרְצוּ הַמַּיִם לְמִינֵהֶם וְאֵת כָּל עוֹף כָּנָף לְמִינֵהוּ וַיַּרְא אֱלֹהִים כִּי טוֹב׃ וַיְבָרֶךְ אֹתָם אֱלֹהִים לֵאמֹר פְּרוּ וּרְבוּ וּמִלְאוּ אֶת הַמַּיִם בַּיַּמִּים וְהָעוֹף יִרֶב בָּאָרֶץ׃ וַיְהִי עֶרֶב וַיְהִי בֹקֶר יוֹם חֲמִישִׁי׃"
+        },
+        {
+          day: 6,
+          short: "ו׳",
+          name: "יום שישי",
+          tint: "rgba(249, 115, 22, 0.16)",
+          accent: "#f97316",
+          doneText: "טוֹב מְאֹד! 🌟",
+          iconKey: "animals_human",
+          kidSummary: "נבראו חיות היבשה, הבהמות והזוחלים, ולבסוף נזר הבריאה – האדם והאישה בצלם אלוהים.",
+          storyText: "אלוהים ציווה על האדמה להוציא את בעלי החיים היבשתיים: חיות בית ובהמות, זוחלים וחרקים, וחיות בר מכל הסוגים. וכך יצר אלוהים את חיות הבר, הבהמות וכל היצורים הזוחלים על האדמה לפי מיניהם, וראה שכל הבריאה הזו טובה. לבסוף אמר אלוהים שייצור את נזר הבריאה – האדם, בדמות רוחנית מיוחדת הדומה לו, שיקבל אחריות ושליטה על כל בעלי החיים והטבע. אלוהים ברא את האדם בצלם אלוהים – יצור מוסרי וחושב; הוא ברא אותם זכר ונקבה. אלוהים בירך את האדם והאישה להביא ילדים, ליישב את כדור הארץ ולהנהיג בתבונה את כל בעלי החיים שבים, באוויר וביבשה. אלוהים הודיע לבני האדם שנתן להם במתנה את כל הצמחים, הדגנים ופירות העצים שבעולם כדי שיהיו להם לאוכל. ולכל בעלי החיים היבשתיים והעופות נתן אלוהים את העשבים והצמחים הירוקים למאכל, וכך סודר מזונם של כולם. אלוהים השקיף על כל העולם המושלם שיצר וראה שהכול טוב מאוד. עבר הערב והגיע הבוקר – וכך נשלם היום השישי.",
+          verses: "וַיֹּאמֶר אֱלֹהִים תּוֹצֵא הָאָרֶץ נֶפֶשׁ חַיָּה לְמִינָהּ בְּהֵמָה וָרֶמֶשׂ וְחַיְתוֹ אֶרֶץ לְמִינָהּ וַיְהִי כֵן׃ וַיַּעַשׂ אֱלֹהִים אֶת חַיַּת הָאָרֶץ לְמִינָהּ וְאֶת הַבְּהֵמָה לְמִינָהּ וְאֵת כָּל רֶמֶשׂ הָאֲדָמָה לְמִינֵהוּ וַיַּרְא אֱלֹהִים כִּי טוֹב׃ וַיֹּאמֶר אֱלֹהִים נַעֲשֶׂה אָדָם בְּצַלְמֵנוּ כִּדְמוּתֵנוּ וְיִרְדּוּ בִדְגַת הַיָּם וּבְעוֹף הַשָּׁמַיִם וּבַבְּהֵמָה וּבְכָל הָאָרֶץ וּבְכָל הָרֶמֶשׂ הָרֹמֵשׂ עַל הָאָרֶץ׃ וַיִּבְרָא אֱלֹהִים אֶת הָאָדָם בְּצַלְמוֹ בְּצֶלֶם אֱלֹהִים בָּרָא אֹתוֹ זָכָר וּנְקֵבָה בָּרָא אֹתָם׃ וַיְבָרֶךְ אֹתָם אֱלֹהִים וַיֹּאמֶר לָהֶם אֱלֹהִים פְּרוּ וּרְבוּ וּמִלְאוּ אֶת הָאָרֶץ וְכִבְשֻׁהָ וּרְדוּ בִדְגַת הַיָּם וּבְעוֹף הַשָּׁמַיִם וּבְכָל חַיָּה הָרֹמֶשֶׂת עַל הָאָרֶץ׃ וַיֹּאמֶר אֱלֹהִים הִנֵּה נָתַתִּי לָכֶם אֶת כָּל עֵשֶׂב זֹרֵעַ זֶרַע אֲשֶׁר עַל פְּנֵי כָל הָאָרֶץ וְאֶת כָּל הָעֵץ אֲשֶׁר בּוֹ פְרִי עֵץ זֹרֵעַ זָרַע לָכֶם יִהְיֶה לְאָכְלָה׃ וּלְכָל חַיַּת הָאָרֶץ וּלְכָל עוֹף הַשָּׁמַיִם וּלְכֹל רוֹמֵשׂ עַל הָאָרֶץ אֲשֶׁר בּוֹ נֶפֶשׁ חַיָּה אֶת כָּל יֶרֶק עֵשֶׂב לְאָכְלָה וַיְהִי כֵן׃ וַיַּרְא אֱלֹהִים אֶת כָּל אֲשֶׁר עָשָׂה וְהִנֵּה טוֹב מְאֹד וַיְהִי עֶרֶב וַיְהִי בֹקֶר יוֹם הַשִּׁשִּׁי׃"
+        },
+        {
+          day: 7,
+          short: "ז׳",
+          name: "שבת",
+          tint: "rgba(234, 179, 8, 0.20)",
+          accent: "#eab308",
+          doneText: "שַׁבָּת שָׁלוֹם! 🕯️",
+          iconKey: "shabbat",
+          kidSummary: "העולם הושלם! ביום השביעי – שבת מנוחה, ברכה ושלום.",
+          storyText: "העולם כולו הושלם והיה טוב מאוד. ביום השביעי שבת אלוהים מכל מלאכת הבריאה, בירך את היום השביעי וקידש אותו ליום של מנוחה, שמחה ושלום.",
+          verses: "וַיְכֻלּוּ הַשָּׁמַיִם וְהָאָרֶץ וְכָל צְבָאָם׃ וַיְכַל אֱלֹהִים בַּיּוֹם הַשְּׁבִיעִי מְלַאכְתּוֹ אֲשֶׁר עָשָׂה וַיִּשְׁבֹּת בַּיּוֹם הַשְּׁבִיעִי מִכָּל מְלַאכְתּוֹ אֲשֶׁר עָשָׂה׃ (ביום השביעי – שבת מנוחה)"
+        }
+      ];
+
+      // ------------------------------------------------------------------
+      // 3. Sub-Stage Definitions (1a, 1b, 1c)
+      // ------------------------------------------------------------------
+      const STAGES = {
+        "1a": {
+          id: "1a",
+          title: "שלב 1א: היכרות (7)",
+          mode: "drag",
+          subtitle: "7 אייקונים – אייקון אחד לכל יום בשבוע הבריאה",
+          items: [
+            {
+              id: "1a-1",
+              day: 1,
+              label: "אור וחושך",
+              svgKey: "light_dark",
+              fact: "ביום הראשון אלוהים אמר ״יְהִי אוֹר״ והפריד בין האור (יום) לחושך (לילה).",
+              verseSnippet: "״וַיֹּאמֶר אֱלֹהִים יְהִי אוֹר וַיְהִי אוֹר... וַיַּבְדֵּל אֱלֹהִים בֵּין הָאוֹר וּבֵין הַחֹשֶׁךְ״",
+              hint: "רמז: זהו הדבר הראשון שאלוהים ברא בבריאה – עוד לפני השמש והשמיים!"
+            },
+            {
+              id: "1a-2",
+              day: 2,
+              label: "שמיים ורקיע",
+              svgKey: "sky",
+              fact: "ביום השני אלוהים יצר את הרקיע העצום – השמיים – שהפריד בין המים שלמעלה למים שלמטה.",
+              verseSnippet: "״וַיִּקְרָא אֱלֹהִים לָרָקִיעַ שָׁמָיִם וַיְהִי עֶרֶב וַיְהִי בֹקֶר יוֹם שֵׁנִי״",
+              hint: "רמז: את הרקיע שמפריד בין המים למים ברא אלוהים מיד אחרי האור."
+            },
+            {
+              id: "1a-3",
+              day: 3,
+              label: "יבשה וצמחים",
+              svgKey: "land_plants",
+              fact: "ביום השלישי המים התנקזו לימים, היבשה נגלתה והאדמה הצמיחה עשבים ועצי פרי.",
+              verseSnippet: "״וַתּוֹצֵא הָאָרֶץ דֶּשֶׁא עֵשֶׂב מַזְרִיעַ זֶרַע... וְעֵץ עֹשֶׂה פְּרִי״",
+              hint: "רמז: היבשה, הימים והצמחים נוצרו באמצע הדרך, לפני המאורות ובעלי החיים."
+            },
+            {
+              id: "1a-4",
+              day: 4,
+              label: "שמש, ירח וכוכבים",
+              svgKey: "sun_moon_stars",
+              fact: "ביום הרביעי הציב אלוהים ברקיע את השמש ליום, את הירח ללילה ואת אינספור הכוכבים.",
+              verseSnippet: "״אֶת הַמָּאוֹר הַגָּדֹל לְמֶמְשֶׁלֶת הַיּוֹם וְאֶת הַמָּאוֹר הַקָּטֹן לְמֶמְשֶׁלֶת הַלַּיְלָה וְאֵת הַכּוֹכָבִים״",
+              hint: "רמז: המאורות נתלו בשמיים יום אחד אחרי שנוצרו היבשה והצמחים."
+            },
+            {
+              id: "1a-5",
+              day: 5,
+              label: "דגים וציפורים",
+              svgKey: "fish_birds",
+              fact: "ביום החמישי התמלאו הימים בדגים ותנינים גדולים, והשמיים התמלאו בציפורים מעופפות.",
+              verseSnippet: "״יִשְׁרְצוּ הַמַּיִם שֶׁרֶץ נֶפֶשׁ חַיָּה וְעוֹף יְעוֹפֵף עַל הָאָרֶץ״",
+              hint: "רמז: בעלי החיים הראשונים – בים ובאוויר – נבראו מיד אחרי השמש, הירח והכוכבים."
+            },
+            {
+              id: "1a-6",
+              day: 6,
+              label: "חיות ואדם",
+              svgKey: "animals_human",
+              fact: "ביום השישי נבראו חיות היבשה, ולבסוף נזר הבריאה – האדם והאישה בצלם אלוהים.",
+              verseSnippet: "״וַיִּבְרָא אֱלֹהִים אֶת הָאָדָם בְּצַלְמוֹ... זָכָר וּנְקֵבָה בָּרָא אֹתָם״",
+              hint: "רמז: זהו היום האחרון של המלאכה, רגע לפני מנוחת השבת."
+            },
+            {
+              id: "1a-7",
+              day: 7,
+              label: "שבת מנוחה",
+              svgKey: "shabbat",
+              fact: "ביום השביעי שבת אלוהים מכל מלאכת הבריאה וקבע אותו ליום של מנוחה ושלום.",
+              verseSnippet: "״וַיִּשְׁבֹּת בַּיּוֹם הַשְּׁבִיעִי מִכָּל מְלַאכְתּוֹ אֲשֶׁר עָשָׂה״",
+              hint: "רמז: היום האחרון בשבוע – שמו של היום מספר הכול!"
+            }
+          ]
+        },
+
+        "1b": {
+          id: "1b",
+          title: "שלב 1ב: כל פלאי הבריאה (12)",
+          mode: "drag",
+          subtitle: "12 אייקונים מפורטים – שימו לב כמה משבצות יש בכל יום!",
+          items: [
+            {
+              id: "1b-1",
+              day: 1,
+              label: "אור וחושך",
+              svgKey: "light_dark",
+              fact: "ביום הראשון ברא אלוהים את האור והבדיל בינו לבין החושך – יום ולילה.",
+              verseSnippet: "״וַיִּקְרָא אֱלֹהִים לָאוֹר יוֹם וְלַחֹשֶׁךְ קָרָא לָיְלָה וַיְהִי עֶרֶב וַיְהִי בֹקֶר יוֹם אֶחָד״",
+              hint: "רמז: זהו הצעד הראשון של הבריאה, בתחילת השבוע."
+            },
+            {
+              id: "1b-2",
+              day: 2,
+              label: "רקיע השמיים",
+              svgKey: "sky",
+              fact: "ביום השני ברא אלוהים את הרקיע והפריד בין המים שמעל לרקיע למים שמתחתיו.",
+              verseSnippet: "״וַיַּעַשׂ אֱלֹהִים אֶת הָרָקִיעַ... וַיִּקְרָא אֱלֹהִים לָרָקִיעַ שָׁמָיִם״",
+              hint: "רמז: הרקיע נוצר מיד אחרי בריאת האור."
+            },
+            {
+              id: "1b-3a",
+              day: 3,
+              label: "יבשה וימים",
+              svgKey: "land_sea",
+              fact: "ביום השלישי המים התנקזו למקום אחד שנקרא 'ימים', והיבשה נגלתה ונקראה 'ארץ'.",
+              verseSnippet: "״וַיִּקְרָא אֱלֹהִים לַיַּבָּשָׁה אֶרֶץ וּלְמִקְוֵה הַמַּיִם קָרָא יַמִּים״",
+              hint: "רמז: ביום שבו נוצרו הצמחים, נחשפה קודם כול היבשה!"
+            },
+            {
+              id: "1b-3b",
+              day: 3,
+              label: "עשבים ועצי פרי",
+              svgKey: "trees_grass",
+              fact: "מיד לאחר הופעת היבשה ביום השלישי, הצמיחה האדמה דשא, עשבים ועצי פרי עם זרעים.",
+              verseSnippet: "״תַּדְשֵׁא הָאָרֶץ דֶּשֶׁא עֵשֶׂב מַזְרִיעַ זֶרַע עֵץ פְּרִי עֹשֶׂה פְּרִי לְמִינוֹ״",
+              hint: "רמז: הצמחים צמחו על היבשה שנגלתה באותו היום בדיוק."
+            },
+            {
+              id: "1b-4a",
+              day: 4,
+              label: "השמש (ליום)",
+              svgKey: "sun",
+              fact: "ביום הרביעי עשה אלוהים את המאור הגדול – השמש – שתאיר ותשלוט ביום.",
+              verseSnippet: "״וַיַּעַשׂ אֱלֹהִים אֶת שְׁנֵי הַמְּאֹרֹת הַגְּדֹלִים אֶת הַמָּאוֹר הַגָּדֹל לְמֶמְשֶׁלֶת הַיּוֹם״",
+              hint: "רמז: השמש והירח נקבעו ברקיע השמיים יום אחד אחרי הצמחים."
+            },
+            {
+              id: "1b-4b",
+              day: 4,
+              label: "הירח והכוכבים",
+              svgKey: "moon_stars",
+              fact: "באותו יום רביעי נקבעו גם הירח – המאור הקטן ללילה – וכל אינספור הכוכבים.",
+              verseSnippet: "״וְאֶת הַמָּאוֹר הַקָּטֹן לְמֶמְשֶׁלֶת הַלַּיְלָה וְאֵת הַכּוֹכָבִים״",
+              hint: "רמז: הירח והכוכבים נבראו יחד עם השמש למדידת זמנים ועונות."
+            },
+            {
+              id: "1b-5a",
+              day: 5,
+              label: "דגים ותניני ים",
+              svgKey: "sea_creatures",
+              fact: "ביום החמישי התמלאו הימים ביצורי ים ענקיים, דגים וכל נפש חיה שוחה.",
+              verseSnippet: "״וַיִּבְרָא אֱלֹהִים אֶת הַתַּנִּינִם הַגְּדֹלִים וְאֵת כָּל נֶפֶשׁ הַחַיָּה הָרֹמֶשֶׂת אֲשֶׁר שָׁרְצוּ הַמַּיִם״",
+              hint: "רמז: יצורי הים נבראו יום אחד לפני חיות היבשה והאדם."
+            },
+            {
+              id: "1b-5b",
+              day: 5,
+              label: "עופות וציפורים",
+              svgKey: "birds",
+              fact: "ביום החמישי נבראו גם כל סוגי הציפורים ועופות הכנף המעופפים בשמיים.",
+              verseSnippet: "״וְאֵת כָּל עוֹף כָּנָף לְמִינֵהוּ וַיַּרְא אֱלֹהִים כִּי טוֹב״",
+              hint: "רמז: העופות נבראו יחד עם הדגים, לפני חיות היבשה."
+            },
+            {
+              id: "1b-6a",
+              day: 6,
+              label: "חיות בר ובהמות",
+              svgKey: "wild_animals",
+              fact: "ביום השישי הוציאה האדמה את כל חיות הבר וחיות הבית והבהמות למיניהן.",
+              verseSnippet: "״וַיַּעַשׂ אֱלֹהִים אֶת חַיַּת הָאָרֶץ לְמִינָהּ וְאֶת הַבְּהֵמָה לְמִינָהּ״",
+              hint: "רמז: החיות שהולכות על היבשה נבראו ביום האחרון של המלאכה."
+            },
+            {
+              id: "1b-6b",
+              day: 6,
+              label: "זוחלים וחרקים",
+              svgKey: "creepers",
+              fact: "גם כל היצורים הזוחלים והרמשים על פני האדמה נבראו ביום השישי.",
+              verseSnippet: "״וְאֵת כָּל רֶמֶשׂ הָאֲדָמָה לְמִינֵהוּ וַיַּרְא אֱלֹהִים כִּי טוֹב״",
+              hint: "רמז: רמש האדמה נברא יחד עם חיות היבשה ועם האדם."
+            },
+            {
+              id: "1b-6c",
+              day: 6,
+              label: "אדם ואישה",
+              svgKey: "humans",
+              fact: "נזר הבריאה! ביום השישי ברא אלוהים את האדם והאישה בצלם אלוהים וברכם להנהיג את העולם בחוכמה.",
+              verseSnippet: "״וַיִּבְרָא אֱלֹהִים אֶת הָאָדָם בְּצַלְמוֹ... זָכָר וּנְקֵבָה בָּרָא אֹתָם״",
+              hint: "רמז: האדם נברא אחרון מבין כל הנבראים – רגע לפני כניסת השבת."
+            },
+            {
+              id: "1b-7",
+              day: 7,
+              label: "שבת מנוחה",
+              svgKey: "shabbat",
+              fact: "ביום השביעי הושלמה הבריאה ואלוהים שבת ממלאכתו ליום מנוחה וברכה.",
+              verseSnippet: "״ביום השביעי שבת מנוחה״",
+              hint: "רמז: היום האחרון בטבלה – שבת!"
+            }
+          ]
+        },
+
+        "1c": {
+          id: "1c",
+          title: "שלב 1ג: חידון הפסוקים (7)",
+          mode: "quiz",
+          subtitle: "קראו את החידה ובחרו באיזה יום בשבוע היא התרחשה",
+          questions: [
+            {
+              id: "q1",
+              day: 1,
+              svgKey: "light_dark",
+              label: "אור וחושך",
+              prompt: "הארץ הייתה תוהו ובוהו וחושך כיסה את התהום – באיזה יום נברא האור ונפרד מהחושך?",
+              maskedVerse: "״וַיֹּאמֶר אֱלֹהִים יְהִי אוֹר וַיְהִי אוֹר... וַיַּבְדֵּל אֱלֹהִים בֵּין הָאוֹר וּבֵין הַחֹשֶׁךְ... יוֹם ____״",
+              fact: "ביום הראשון אלוהים קרא לאור 'יום' ולחושך קרא 'לילה'."
+            },
+            {
+              id: "q2",
+              day: 2,
+              svgKey: "sky",
+              label: "שמיים ורקיע",
+              prompt: "באיזה יום נברא הרקיע העצום שהפריד בין המים שלמעלה למים שמתחת לארץ?",
+              maskedVerse: "״וַיֹּאמֶר אֱלֹהִים יְהִי רָקִיעַ בְּתוֹךְ הַמָּיִם... וַיִּקְרָא אֱלֹהִים לָרָקִיעַ שָׁמָיִם... יוֹם ____״",
+              fact: "ביום השני קרא אלוהים לרקיע בשם 'שמיים'."
+            },
+            {
+              id: "q3",
+              day: 3,
+              svgKey: "land_plants",
+              label: "יבשה וצמחים",
+              prompt: "באיזה יום התנקזו המים לימים, היבשה נחשפה והצמיחה דשא, עשבים ועצי פרי?",
+              maskedVerse: "״וַיִּקְרָא אֱלֹהִים לַיַּבָּשָׁה אֶרֶץ... וַתּוֹצֵא הָאָרֶץ דֶּשֶׁא עֵשֶׂב מַזְרִיעַ זֶרַע... יוֹם ____״",
+              fact: "ביום השלישי נבראו היבשה, הימים וכל עולם הצומח."
+            },
+            {
+              id: "q4",
+              day: 4,
+              svgKey: "sun_moon_stars",
+              label: "שמש, ירח וכוכבים",
+              prompt: "באיזה יום נתלו השמש, הירח והכוכבים ברקיע כדי למדוד ימים, עונות, חגים ושנים?",
+              maskedVerse: "״וַיֹּאמֶר אֱלֹהִים יְהִי מְאֹרֹת בִּרְקִיעַ הַשָּׁמַיִם... וְהָיוּ לְאֹתֹת וּלְמוֹעֲדִים... יוֹם ____״",
+              fact: "ביום הרביעי הציב אלוהים את המאורות הגדולים והכוכבים ברקיע."
+            },
+            {
+              id: "q5",
+              day: 5,
+              svgKey: "fish_birds",
+              label: "דגים וציפורים",
+              prompt: "באיזה יום התמלאו הימים בדגים ותנינים גדולים והאוויר התמלא בעופות כנף?",
+              maskedVerse: "״וַיִּבְרָא אֱלֹהִים אֶת הַתַּנִּינִם הַגְּדֹלִים... וְאֵת כָּל עוֹף כָּנָף לְמִינֵהוּ... יוֹם ____״",
+              fact: "ביום החמישי התברכו הדגים והעופות למלא את המים ואת הארץ."
+            },
+            {
+              id: "q6",
+              day: 6,
+              svgKey: "animals_human",
+              label: "חיות ואדם",
+              prompt: "באיזה יום נבראו חיות הבר, הבהמות, הזוחלים וגם נזר הבריאה – האדם והאישה?",
+              maskedVerse: "״וַיִּבְרָא אֱלֹהִים אֶת הָאָדָם בְּצַלְמוֹ... זָכָר וּנְקֵבָה בָּרָא אֹתָם... יוֹם ____״",
+              fact: "ביום השישי ראה אלוהים את כל אשר עשה – והנה טוב מאוד!"
+            },
+            {
+              id: "q7",
+              day: 7,
+              svgKey: "shabbat",
+              label: "שבת מנוחה",
+              prompt: "העולם כולו הושלם והיה מוכן! באיזה יום הייתה מנוחה מכל מלאכת הבריאה?",
+              maskedVerse: "״וַיְכַל אֱלֹהִים... מְלַאכְתּוֹ אֲשֶׁר עָשָׂה וַיִּשְׁבֹּת בַּיּוֹם ____ מִכָּל מְלַאכְתּוֹ״",
+              fact: "ביום השביעי – שבת מנוחה!"
+            }
+          ]
+        }
+      };
+
+      // ------------------------------------------------------------------
+      // 4. Web Audio Synthesizer (Zero External Audio Dependencies)
+      // ------------------------------------------------------------------
+      let audioCtx = null;
+      let soundEnabled = true;
+
+      function getAudioContext() {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playTone(freq, duration, type, startDelay, gainPeak) {
+        if (!soundEnabled) return;
+        const ctx = getAudioContext();
+        if (!ctx) return;
+
+        const now = ctx.currentTime + (startDelay || 0);
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type || "sine";
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(gainPeak || 0.14, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      function playCorrectSound(dayNum) {
+        // Ascending pentatonic chime per day
+        const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 987.77, 1046.5];
+        const base = scale[(dayNum - 1) % scale.length];
+        playTone(base, 0.18, "triangle", 0, 0.14);
+        playTone(base * 1.25, 0.25, "sine", 0.08, 0.14);
+      }
+
+      function playWrongSound() {
+        playTone(240, 0.12, "sine", 0, 0.1);
+        playTone(195, 0.16, "sine", 0.09, 0.09);
+      }
+
+      function playVictoryFanfare() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, idx) => {
+          playTone(n, 0.28, "triangle", idx * 0.1, 0.15);
+        });
+      }
+
+      // ------------------------------------------------------------------
+      // 5. Game State
+      // ------------------------------------------------------------------
+      const state = {
+        stageId: "1a",
+        trayItems: [],
+        placedByDay: { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] },
+        selectedId: null,
+        mistakes: 0,
+        completedStages: {}, // { "1a": 3, "1b": 2, "1c": 3 }
+        quizQueue: [],
+        quizIndex: 0,
+        quizSolvedDays: {}, // { 1: item }
+        storyTab: "kid",
+        dragging: null,
+        justDragged: false
+      };
+
+      function shuffleArray(arr) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = copy[i];
+          copy[i] = copy[j];
+          copy[j] = tmp;
+        }
+        return copy;
+      }
+
+      function computeStars(mistakes) {
+        if (mistakes <= 2) return 3;
+        if (mistakes <= 5) return 2;
+        return 1;
+      }
+
+      function getRequiredCountForDay(dayNum) {
+        const stage = STAGES[state.stageId];
+        if (stage.mode === "quiz") return 1;
+        return stage.items.filter((it) => it.day === dayNum).length;
+      }
+
+      function getTotalCount() {
+        const stage = STAGES[state.stageId];
+        return stage.mode === "quiz" ? stage.questions.length : stage.items.length;
+      }
+
+      function getPlacedCount() {
+        const stage = STAGES[state.stageId];
+        if (stage.mode === "quiz") return state.quizIndex;
+        let count = 0;
+        for (let d = 1; d <= 7; d++) {
+          count += state.placedByDay[d].length;
+        }
+        return count;
+      }
+
+      function initStage(stageId) {
+        state.stageId = stageId;
+        state.selectedId = null;
+        state.mistakes = 0;
+        state.placedByDay = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] };
+        state.quizSolvedDays = {};
+
+        const stage = STAGES[stageId];
+        if (stage.mode === "drag") {
+          state.trayItems = shuffleArray(stage.items);
+          setFeedback(
+            "✨",
+            stage.title,
+            stage.subtitle,
+            null
+          );
+        } else {
+          state.trayItems = [];
+          state.quizQueue = shuffleArray(stage.questions);
+          state.quizIndex = 0;
+          setFeedback(
+            "🧠",
+            stage.title,
+            stage.subtitle,
+            null
+          );
+        }
+
+        document.getElementById("complete-modal").classList.add("hidden");
+        renderAll();
+      }
+
+      // ------------------------------------------------------------------
+      // 6. Feedback Banner & Confetti
+      // ------------------------------------------------------------------
+      const feedbackBadge = document.getElementById("feedback-badge");
+      const feedbackTitle = document.getElementById("feedback-title");
+      const feedbackBody = document.getElementById("feedback-body");
+      const verseBox = document.getElementById("verse-box");
+      const btnToggleVerse = document.getElementById("btn-toggle-verse");
+      const verseContent = document.getElementById("verse-content");
+
+      function setFeedback(badge, title, body, verseText, tone) {
+        feedbackBadge.textContent = badge;
+        feedbackTitle.textContent = title;
+        feedbackBody.textContent = body;
+
+        if (tone === "success") {
+          feedbackBadge.style.borderColor = "var(--success)";
+          feedbackTitle.style.color = "var(--success)";
+        } else if (tone === "error") {
+          feedbackBadge.style.borderColor = "var(--warning)";
+          feedbackTitle.style.color = "var(--warning)";
+        } else {
+          feedbackBadge.style.borderColor = "var(--card-border)";
+          feedbackTitle.style.color = "var(--foreground)";
+        }
+
+        if (verseText) {
+          verseBox.classList.remove("hidden");
+          verseContent.textContent = verseText;
+          verseContent.classList.add("hidden");
+          btnToggleVerse.textContent = "📖 הצג את הפסוק מהתורה";
+        } else {
+          verseBox.classList.add("hidden");
+          verseContent.classList.add("hidden");
+          verseContent.textContent = "";
+        }
+      }
+
+      btnToggleVerse.addEventListener("click", () => {
+        const isHidden = verseContent.classList.contains("hidden");
+        if (isHidden) {
+          verseContent.classList.remove("hidden");
+          btnToggleVerse.textContent = "📖 הסתר פסוק";
+        } else {
+          verseContent.classList.add("hidden");
+          btnToggleVerse.textContent = "📖 הצג את הפסוק מהתורה";
+        }
+      });
+
+      function launchConfetti() {
+        const layer = document.getElementById("confetti-layer");
+        layer.innerHTML = "";
+        const colors = ["#f59e0b", "#0ea5e9", "#22c55e", "#eab308", "#f97316", "#ef4444"];
+        for (let i = 0; i < 42; i++) {
+          const piece = document.createElement("div");
+          piece.className = "confetti-piece";
+          const size = 7 + Math.random() * 7;
+          piece.style.width = `${size}px`;
+          piece.style.height = `${size * 1.4}px`;
+          piece.style.left = `${Math.random() * 100}vw`;
+          piece.style.backgroundColor = colors[i % colors.length];
+          piece.style.animationDuration = `${2.2 + Math.random() * 1.6}s`;
+          piece.style.animationDelay = `${Math.random() * 0.45}s`;
+          layer.appendChild(piece);
+        }
+        setTimeout(() => {
+          layer.innerHTML = "";
+        }, 4200);
+      }
+
+      // ------------------------------------------------------------------
+      // 7. Rendering
+      // ------------------------------------------------------------------
+      function renderAll() {
+        renderHeaderTabs();
+        renderReadouts();
+        renderDaysGrid();
+        renderModeArea();
+      }
+
+      function renderHeaderTabs() {
+        document.querySelectorAll(".stage-tab").forEach((btn) => {
+          const sid = btn.getAttribute("data-stage");
+          const stage = STAGES[sid];
+          const isActive = sid === state.stageId;
+          const stars = state.completedStages[sid];
+
+          btn.innerHTML = "";
+          const labelSpan = document.createElement("span");
+          labelSpan.textContent = stage.title;
+          btn.appendChild(labelSpan);
+
+          if (stars) {
+            const starSpan = document.createElement("span");
+            starSpan.className = "text-xs";
+            starSpan.style.color = "#eab308";
+            starSpan.textContent = "★".repeat(stars);
+            btn.appendChild(starSpan);
+          }
+
+          if (isActive) {
+            btn.className = "stage-tab inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] transition cursor-pointer";
+          } else {
+            btn.className = "stage-tab inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold border border-[var(--card-border)] bg-[var(--content)] text-[var(--foreground)] hover:opacity-90 transition cursor-pointer";
+          }
+        });
+
+        const btnHint = document.getElementById("btn-hint");
+        btnHint.style.display = STAGES[state.stageId].mode === "quiz" ? "none" : "inline-flex";
+      }
+
+      function renderReadouts() {
+        document.getElementById("progress-readout").textContent = `${getPlacedCount()} / ${getTotalCount()}`;
+        document.getElementById("mistakes-readout").textContent = String(state.mistakes);
+      }
+
+      function renderDaysGrid() {
+        const grid = document.getElementById("days-grid");
+        grid.innerHTML = "";
+        const stage = STAGES[state.stageId];
+        const isQuiz = stage.mode === "quiz";
+
+        DAYS.forEach((dayObj) => {
+          const col = document.createElement("div");
+          col.setAttribute("data-day", String(dayObj.day));
+
+          const spanClass = dayObj.day === 7 ? "col-span-2 sm:col-span-2 lg:col-span-1" : "";
+          col.className = `day-col ${spanClass} bg-[var(--card)] border-2 border-[var(--border)] rounded-2xl flex flex-col overflow-hidden min-h-[175px] sm:min-h-[210px] cursor-pointer`;
+
+          // Day Header
+          const header = document.createElement("div");
+          header.className = "px-2.5 py-2 border-b border-[var(--card-border)] flex items-center justify-between gap-1";
+          header.style.backgroundColor = dayObj.tint;
+
+          const titleWrap = document.createElement("div");
+          titleWrap.className = "min-w-0";
+          const dayTitle = document.createElement("div");
+          dayTitle.className = "text-sm font-extrabold text-[var(--foreground)] truncate";
+          dayTitle.textContent = dayObj.name;
+          const daySub = document.createElement("div");
+          daySub.className = "text-xs font-semibold text-[var(--muted-foreground)]";
+          daySub.textContent = `יום ${dayObj.short}`;
+          titleWrap.appendChild(dayTitle);
+          titleWrap.appendChild(daySub);
+
+          const required = getRequiredCountForDay(dayObj.day);
+          const placedList = isQuiz
+            ? (state.quizSolvedDays[dayObj.day] ? [state.quizSolvedDays[dayObj.day]] : [])
+            : state.placedByDay[dayObj.day];
+
+          const dotsWrap = document.createElement("div");
+          dotsWrap.className = "flex items-center gap-0.5 shrink-0";
+          for (let i = 0; i < required; i++) {
+            const dot = document.createElement("span");
+            dot.className = "text-sm leading-none font-bold";
+            if (i < placedList.length) {
+              dot.textContent = "★";
+              dot.style.color = dayObj.accent;
+            } else {
+              dot.textContent = "○";
+              dot.style.color = "var(--muted-foreground)";
+            }
+            dotsWrap.appendChild(dot);
+          }
+
+          header.appendChild(titleWrap);
+          header.appendChild(dotsWrap);
+          col.appendChild(header);
+
+          // Day Body
+          const body = document.createElement("div");
+          body.className = "p-2 flex-1 flex flex-col justify-between gap-2";
+
+          const slotsWrap = document.createElement("div");
+          slotsWrap.className = "space-y-1.5 flex-1 flex flex-col justify-center";
+
+          placedList.forEach((item) => {
+            const chip = document.createElement("div");
+            chip.className = "placed-pop rounded-xl p-1.5 bg-[var(--content)] border border-[var(--card-border)] flex flex-col items-center text-center gap-1 shadow-xs";
+            chip.innerHTML = renderSvg(item.svgKey, "w-10 h-10");
+            const lbl = document.createElement("span");
+            lbl.className = "text-xs font-bold text-[var(--foreground)] leading-tight";
+            lbl.textContent = item.label;
+            chip.appendChild(lbl);
+
+            chip.addEventListener("click", (ev) => {
+              ev.stopPropagation();
+              setFeedback(
+                "🌟",
+                `${dayObj.name} – ${item.label}`,
+                item.fact,
+                item.verseSnippet || dayObj.verses,
+                "success"
+              );
+            });
+            slotsWrap.appendChild(chip);
+          });
+
+          const remaining = required - placedList.length;
+          if (remaining > 0) {
+            if (isQuiz) {
+              const quizBtn = document.createElement("div");
+              quizBtn.className = "quiz-btn-hover flex-1 min-h-[90px] rounded-xl border-2 border-dashed border-[var(--card-border)] flex flex-col items-center justify-center p-2 text-center gap-1 transition";
+              quizBtn.innerHTML = `<span class="text-lg">👆</span><span class="text-xs font-bold text-[var(--muted-foreground)]">בחרו ב${dayObj.name}</span>`;
+              slotsWrap.appendChild(quizBtn);
+            } else {
+              for (let r = 0; r < remaining; r++) {
+                const emptySlot = document.createElement("div");
+                emptySlot.className = "rounded-xl border-2 border-dashed border-[var(--card-border)] py-2.5 px-1.5 flex items-center justify-center text-xs font-semibold text-[var(--muted-foreground)] opacity-80";
+                emptySlot.textContent = state.selectedId ? "הניחו כאן ✨" : "מקום פנוי";
+                slotsWrap.appendChild(emptySlot);
+              }
+            }
+          }
+
+          body.appendChild(slotsWrap);
+
+          if (remaining === 0) {
+            col.style.borderColor = dayObj.accent;
+            const doneBadge = document.createElement("div");
+            doneBadge.className = "text-center py-1 px-2 rounded-lg text-xs font-extrabold";
+            doneBadge.style.backgroundColor = dayObj.tint;
+            doneBadge.style.color = "var(--foreground)";
+            doneBadge.textContent = dayObj.doneText;
+            body.appendChild(doneBadge);
+          }
+
+          col.appendChild(body);
+
+          // Day Click Handler (for tap-to-place or quiz answer)
+          col.addEventListener("click", () => {
+            if (isQuiz) {
+              handleQuizAnswer(dayObj.day, col);
+              return;
+            }
+            if (state.selectedId) {
+              attemptPlaceItem(state.selectedId, dayObj.day, col);
+            } else if (placedList.length > 0) {
+              const first = placedList[0];
+              setFeedback(
+                "📖",
+                `${dayObj.name}: ${dayObj.kidSummary}`,
+                first.fact,
+                dayObj.verses,
+                "success"
+              );
+            } else {
+              setFeedback(
+                "👆",
+                `בחרתם להציץ ב${dayObj.name}`,
+                "קודם הקישו או גררו אייקון ממחסן הבריאה שלמטה ואז הניחו אותו כאן!",
+                null
+              );
+            }
+          });
+
+          grid.appendChild(col);
+        });
+      }
+
+      function renderModeArea() {
+        const stage = STAGES[state.stageId];
+        const traySection = document.getElementById("tray-section");
+        const quizPanel = document.getElementById("quiz-panel");
+
+        if (stage.mode === "quiz") {
+          traySection.classList.add("hidden");
+          quizPanel.classList.remove("hidden");
+          renderQuizPanel();
+        } else {
+          quizPanel.classList.add("hidden");
+          traySection.classList.remove("hidden");
+          renderTray();
+        }
+      }
+
+      function renderTray() {
+        const trayGrid = document.getElementById("tray-grid");
+        const countPill = document.getElementById("tray-count-pill");
+        trayGrid.innerHTML = "";
+
+        countPill.textContent = state.trayItems.length === 0
+          ? "המחסן ריק – כל הכבוד! 🎉"
+          : `נשארו ${state.trayItems.length} אייקונים`;
+
+        if (state.trayItems.length === 0) {
+          const doneMsg = document.createElement("div");
+          doneMsg.className = "col-span-full py-5 text-center text-sm font-bold text-[var(--success)]";
+          doneMsg.textContent = "כל פלאי הבריאה ממוקמים במקומם הנכון בטבלה! 🌟";
+          trayGrid.appendChild(doneMsg);
+          return;
+        }
+
+        state.trayItems.forEach((item) => {
+          const card = document.createElement("button");
+          card.type = "button";
+          card.setAttribute("data-item-id", item.id);
+          const isSelected = state.selectedId === item.id;
+
+          card.className = `tray-card ${isSelected ? "is-selected" : ""} rounded-2xl p-3 bg-[var(--content)] border-2 ${
+            isSelected ? "border-[var(--primary)]" : "border-[var(--card-border)]"
+          } flex flex-col items-center justify-center text-center gap-2 cursor-grab active:cursor-grabbing`;
+
+          const iconWrap = document.createElement("div");
+          iconWrap.className = "pointer-events-none";
+          iconWrap.innerHTML = renderSvg(item.svgKey, "w-14 h-14");
+
+          const label = document.createElement("div");
+          label.className = "text-xs sm:text-sm font-extrabold text-[var(--foreground)] leading-snug pointer-events-none";
+          label.textContent = item.label;
+
+          const cue = document.createElement("div");
+          cue.className = "text-xs text-[var(--muted-foreground)] pointer-events-none";
+          cue.textContent = isSelected ? "נבחר ✓" : "גררו או הקישו";
+
+          card.appendChild(iconWrap);
+          card.appendChild(label);
+          card.appendChild(cue);
+
+          attachPointerDrag(card, item);
+          trayGrid.appendChild(card);
+        });
+      }
+
+      function renderQuizPanel() {
+        const qCounter = document.getElementById("quiz-counter");
+        const qIcon = document.getElementById("quiz-icon");
+        const qTitle = document.getElementById("quiz-question");
+        const qClue = document.getElementById("quiz-verse-clue");
+        const btnVerse = document.getElementById("btn-quiz-verse");
+
+        if (state.quizIndex >= state.quizQueue.length) {
+          qCounter.textContent = "החידון הושלם! 🎉";
+          qIcon.innerHTML = renderSvg("shabbat", "w-14 h-14");
+          qTitle.textContent = "סיימתם בהצלחה את כל 7 שאלות הבריאה!";
+          qClue.classList.add("hidden");
+          btnVerse.classList.add("hidden");
+          return;
+        }
+
+        const q = state.quizQueue[state.quizIndex];
+        qCounter.textContent = `שאלה ${state.quizIndex + 1} מתוך ${state.quizQueue.length}`;
+        qIcon.innerHTML = renderSvg(q.svgKey, "w-14 h-14");
+        qTitle.textContent = q.prompt;
+        qClue.textContent = q.maskedVerse;
+        qClue.classList.add("hidden");
+        btnVerse.classList.remove("hidden");
+        btnVerse.textContent = "📖 רמז מהפסוק";
+      }
+
+      document.getElementById("btn-quiz-verse").addEventListener("click", () => {
+        const clue = document.getElementById("quiz-verse-clue");
+        const btn = document.getElementById("btn-quiz-verse");
+        const hidden = clue.classList.contains("hidden");
+        if (hidden) {
+          clue.classList.remove("hidden");
+          btn.textContent = "📖 הסתר רמז";
+        } else {
+          clue.classList.add("hidden");
+          btn.textContent = "📖 רמז מהפסוק";
+        }
+      });
+
+      // ------------------------------------------------------------------
+      // 8. Unified Pointer-Events Drag-and-Drop + Tap Fallback
+      // ------------------------------------------------------------------
+      function clearDropHighlights() {
+        document.querySelectorAll(".day-col.drop-hover").forEach((el) => {
+          el.classList.remove("drop-hover");
+        });
+      }
+
+      function getDayElementAtPoint(x, y) {
+        const elements = document.elementsFromPoint(x, y);
+        for (let i = 0; i < elements.length; i++) {
+          const dayEl = elements[i].closest && elements[i].closest("[data-day]");
+          if (dayEl) return dayEl;
+        }
+        return null;
+      }
+
+      function attachPointerDrag(cardEl, item) {
+        cardEl.addEventListener("pointerdown", (e) => {
+          if (e.button !== undefined && e.button !== 0) return;
+
+          const startX = e.clientX;
+          const startY = e.clientY;
+          let isDragging = false;
+          let ghost = null;
+
+          function onMove(ev) {
+            const dx = ev.clientX - startX;
+            const dy = ev.clientY - startY;
+            if (!isDragging && Math.hypot(dx, dy) > 6) {
+              isDragging = true;
+              cardEl.classList.add("is-dragging-source");
+              ghost = document.createElement("div");
+              ghost.className = "floating-ghost rounded-2xl p-3 bg-[var(--card)] border-2 border-[var(--primary)] flex flex-col items-center justify-center text-center gap-1.5 w-28";
+              ghost.innerHTML = renderSvg(item.svgKey, "w-14 h-14");
+              const gLbl = document.createElement("div");
+              gLbl.className = "text-xs font-extrabold text-[var(--foreground)]";
+              gLbl.textContent = item.label;
+              ghost.appendChild(gLbl);
+              document.body.appendChild(ghost);
+            }
+
+            if (isDragging && ghost) {
+              ghost.style.left = `${ev.clientX}px`;
+              ghost.style.top = `${ev.clientY}px`;
+              clearDropHighlights();
+              const targetCol = getDayElementAtPoint(ev.clientX, ev.clientY);
+              if (targetCol) {
+                targetCol.classList.add("drop-hover");
+              }
+            }
+          }
+
+          function cleanupListeners() {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", onCancel);
+          }
+
+          function onUp(ev) {
+            cleanupListeners();
+            clearDropHighlights();
+            cardEl.classList.remove("is-dragging-source");
+            if (ghost) {
+              ghost.remove();
+              ghost = null;
+            }
+
+            if (isDragging) {
+              const targetCol = getDayElementAtPoint(ev.clientX, ev.clientY);
+              if (targetCol) {
+                const targetDay = Number(targetCol.getAttribute("data-day"));
+                attemptPlaceItem(item.id, targetDay, targetCol);
+              }
+            } else {
+              // Tap / click toggle selection
+              if (state.selectedId === item.id) {
+                state.selectedId = null;
+                setFeedback(
+                  "✨",
+                  "בחירה בוטלה",
+                  "גררו או הקישו על אייקון כדי למקם אותו ביום המתאים.",
+                  null
+                );
+              } else {
+                state.selectedId = item.id;
+                setFeedback(
+                  "👆",
+                  `בחרתם ב״${item.label}״ – לחצו על היום המתאים בטבלה!`,
+                  "באיזה יום בשבוע נברא הפלא הזה? הקישו על העמודה שלו למעלה.",
+                  null
+                );
+              }
+              renderDaysGrid();
+              renderTray();
+            }
+          }
+
+          function onCancel() {
+            cleanupListeners();
+            clearDropHighlights();
+            cardEl.classList.remove("is-dragging-source");
+            if (ghost) {
+              ghost.remove();
+              ghost = null;
+            }
+          }
+
+          window.addEventListener("pointermove", onMove);
+          window.addEventListener("pointerup", onUp);
+          window.addEventListener("pointercancel", onCancel);
+        });
+      }
+
+      // ------------------------------------------------------------------
+      // 9. Game Logic: Placement & Quiz Validation
+      // ------------------------------------------------------------------
+      function attemptPlaceItem(itemId, targetDay, targetColEl) {
+        const idx = state.trayItems.findIndex((it) => it.id === itemId);
+        if (idx === -1) return;
+        const item = state.trayItems[idx];
+
+        if (item.day === targetDay) {
+          state.trayItems.splice(idx, 1);
+          state.placedByDay[targetDay].push(item);
+          state.selectedId = null;
+
+          playCorrectSound(targetDay);
+          const dayObj = DAYS[targetDay - 1];
+          setFeedback(
+            "🎉",
+            `כל הכבוד! ״${item.label}״ שייך ל${dayObj.name}`,
+            item.fact,
+            item.verseSnippet,
+            "success"
+          );
+
+          renderAll();
+
+          if (state.trayItems.length === 0) {
+            finishStage();
+          }
+        } else {
+          state.mistakes += 1;
+          playWrongSound();
+
+          const trayCard = document.querySelector(`[data-item-id="${item.id}"]`);
+          if (trayCard) {
+            trayCard.classList.remove("wiggle-wrong");
+            void trayCard.offsetWidth;
+            trayCard.classList.add("wiggle-wrong");
+          }
+          if (targetColEl) {
+            targetColEl.classList.remove("wiggle-wrong");
+            void targetColEl.offsetWidth;
+            targetColEl.classList.add("wiggle-wrong");
+          }
+
+          const wrongDayName = DAYS[targetDay - 1].name;
+          setFeedback(
+            "🤔",
+            `כמעט! ״${item.label}״ לא נברא ב${wrongDayName}`,
+            item.hint,
+            null,
+            "error"
+          );
+          renderReadouts();
+        }
+      }
+
+      function handleQuizAnswer(targetDay, colEl) {
+        if (state.quizIndex >= state.quizQueue.length) return;
+        const q = state.quizQueue[state.quizIndex];
+
+        if (q.day === targetDay) {
+          state.quizSolvedDays[targetDay] = q;
+          state.quizIndex += 1;
+          playCorrectSound(targetDay);
+
+          const dayObj = DAYS[targetDay - 1];
+          setFeedback(
+            "🎉",
+            `נכון מאוד! ${dayObj.name} – ${q.label}`,
+            q.fact,
+            dayObj.verses,
+            "success"
+          );
+
+          renderAll();
+
+          if (state.quizIndex >= state.quizQueue.length) {
+            finishStage();
+          }
+        } else {
+          state.mistakes += 1;
+          playWrongSound();
+          if (colEl) {
+            colEl.classList.remove("wiggle-wrong");
+            void colEl.offsetWidth;
+            colEl.classList.add("wiggle-wrong");
+          }
+          const wrongDay = DAYS[targetDay - 1].name;
+          setFeedback(
+            "🤔",
+            `לא ${wrongDay} – נסו יום אחר!`,
+            "אפשר ללחוץ על ״📖 רמז מהפסוק״ או להיעזר ב״📖 סיפור הבריאה״ למעלה.",
+            null,
+            "error"
+          );
+          renderReadouts();
+        }
+      }
+
+      function finishStage() {
+        const stars = computeStars(state.mistakes);
+        const prevBest = state.completedStages[state.stageId] || 0;
+        if (stars > prevBest) {
+          state.completedStages[state.stageId] = stars;
+        }
+        renderHeaderTabs();
+
+        playVictoryFanfare();
+        launchConfetti();
+
+        const modal = document.getElementById("complete-modal");
+        document.getElementById("complete-stars").textContent = "⭐".repeat(stars) + "☆".repeat(3 - stars);
+        document.getElementById("complete-title").textContent = `אלופים! סיימתם את ${STAGES[state.stageId].title}!`;
+        document.getElementById("complete-subtitle").textContent =
+          state.mistakes === 0
+            ? "מושלם בלי אף טעות! אתם ממש שולטים בסיפור הבריאה!"
+            : `השלמתם את כל הבריאה עם ${state.mistakes} ניסיונות שגויים וזכיתם ב-${stars} כוכבים!`;
+
+        const nextBtn = document.getElementById("btn-next-stage");
+        if (state.stageId === "1a" || state.stageId === "1b") {
+          nextBtn.classList.remove("hidden");
+        } else {
+          nextBtn.classList.add("hidden");
+        }
+
+        modal.classList.remove("hidden");
+      }
+
+      // ------------------------------------------------------------------
+      // 10. Header Controls & Modals
+      // ------------------------------------------------------------------
+      document.getElementById("brand-icon").innerHTML = renderSvg("brand");
+
+      document.querySelectorAll(".stage-tab").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const sid = btn.getAttribute("data-stage");
+          if (sid !== state.stageId) {
+            initStage(sid);
+          }
+        });
+      });
+
+      document.querySelectorAll(".future-stage").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const title = btn.getAttribute("data-future");
+          setFeedback(
+            "🚀",
+            `בקרוב: ${title}`,
+            "אנחנו מתחילים מבראשית פרקים א׳–ב׳. סיימו את כל תתי-השלבים של הבריאה!",
+            null
+          );
+        });
+      });
+
+      document.getElementById("btn-hint").addEventListener("click", () => {
+        if (STAGES[state.stageId].mode === "quiz") return;
+        if (state.trayItems.length === 0) return;
+
+        const targetItem = state.selectedId
+          ? state.trayItems.find((it) => it.id === state.selectedId) || state.trayItems[0]
+          : state.trayItems[0];
+
+        state.selectedId = targetItem.id;
+        renderTray();
+        renderDaysGrid();
+
+        const dayCol = document.querySelector(`.day-col[data-day="${targetItem.day}"]`);
+        if (dayCol) {
+          dayCol.classList.remove("hint-pulse");
+          void dayCol.offsetWidth;
+          dayCol.classList.add("hint-pulse");
+          setTimeout(() => {
+            dayCol.classList.remove("hint-pulse");
+          }, 2200);
+        }
+
+        setFeedback(
+          "💡",
+          `רמז עבור ״${targetItem.label}״`,
+          `${targetItem.hint} (שימו לב ליום המהבהב בטבלה!)`,
+          null
+        );
+      });
+
+      document.getElementById("btn-sound").addEventListener("click", () => {
+        soundEnabled = !soundEnabled;
+        document.getElementById("sound-icon").textContent = soundEnabled ? "🔊" : "🔇";
+        document.getElementById("sound-label").textContent = soundEnabled ? "צלילים" : "מושתק";
+        if (soundEnabled) {
+          playTone(659.25, 0.12, "sine", 0, 0.1);
+        }
+      });
+
+      document.getElementById("btn-restart").addEventListener("click", () => {
+        initStage(state.stageId);
+      });
+
+      document.getElementById("btn-next-stage").addEventListener("click", () => {
+        const nextId = state.stageId === "1a" ? "1b" : "1c";
+        initStage(nextId);
+      });
+
+      document.getElementById("btn-replay-stage").addEventListener("click", () => {
+        initStage(state.stageId);
+      });
+
+      document.getElementById("btn-close-complete").addEventListener("click", () => {
+        document.getElementById("complete-modal").classList.add("hidden");
+      });
+
+      // Story Modal
+      const storyModal = document.getElementById("story-modal");
+      const storyModalBody = document.getElementById("story-modal-body");
+
+      function renderStoryModal() {
+        document.querySelectorAll(".story-tab-btn").forEach((btn) => {
+          const tab = btn.getAttribute("data-story-tab");
+          if (tab === state.storyTab) {
+            btn.className = "story-tab-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] transition cursor-pointer";
+          } else {
+            btn.className = "story-tab-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border border-[var(--card-border)] bg-[var(--content)] text-[var(--foreground)] hover:opacity-90 transition cursor-pointer";
+          }
+        });
+
+        storyModalBody.innerHTML = "";
+        DAYS.forEach((dayObj) => {
+          const card = document.createElement("div");
+          card.className = "rounded-2xl p-3.5 bg-[var(--content)] border border-[var(--card-border)] space-y-2";
+
+          const top = document.createElement("div");
+          top.className = "flex items-center gap-2.5 pb-1.5 border-b border-[var(--card-border)]";
+          const icon = document.createElement("div");
+          icon.innerHTML = renderSvg(dayObj.iconKey, "w-9 h-9");
+          const heading = document.createElement("div");
+          heading.className = "text-sm sm:text-base font-extrabold text-[var(--foreground)]";
+          heading.textContent = `${dayObj.name} (יום ${dayObj.short})`;
+          top.appendChild(icon);
+          top.appendChild(heading);
+
+          const textEl = document.createElement("p");
+          if (state.storyTab === "kid") {
+            textEl.className = "text-sm text-[var(--foreground)] leading-relaxed";
+            textEl.textContent = dayObj.storyText;
+          } else {
+            textEl.className = "text-base sm:text-lg torah-verse text-[var(--foreground)]";
+            textEl.textContent = dayObj.verses;
+          }
+
+          card.appendChild(top);
+          card.appendChild(textEl);
+          storyModalBody.appendChild(card);
+        });
+      }
+
+      document.getElementById("btn-story").addEventListener("click", () => {
+        renderStoryModal();
+        storyModal.classList.remove("hidden");
+      });
+
+      document.getElementById("btn-close-story").addEventListener("click", () => {
+        storyModal.classList.add("hidden");
+      });
+
+      storyModal.addEventListener("click", (e) => {
+        if (e.target === storyModal) {
+          storyModal.classList.add("hidden");
+        }
+      });
+
+      document.querySelectorAll(".story-tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.storyTab = btn.getAttribute("data-story-tab");
+          renderStoryModal();
+        });
+      });
+
+      // Boot game
+      initStage("1a");
+    })();
+  </script>
+</body>
+</html>

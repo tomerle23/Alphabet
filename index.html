@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>התנ״ך המצויר — משחק שלבים לילדים</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="js/confetti.js" defer></script>
+  <script src="js/icons.js" defer></script>
+  <script src="js/draw-helpers.js" defer></script>
+  <script src="js/levels-manifest.js" defer></script>
+  <script src="js/funny-monkey.js" defer></script>
+  <script src="js/engine.js" defer></script>
+</head>
+<body>
+
+  <!-- Illustrated Black Bible-Chapters Background -->
+  <div class="bible-bg" aria-hidden="true">
+    <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+      <g fill="#ffd166">
+        <circle class="bg-star" cx="95" cy="90" r="3" />
+        <circle class="bg-star s2" cx="240" cy="150" r="2.2" />
+        <circle class="bg-star s3" cx="460" cy="70" r="2.8" />
+        <circle class="bg-star" cx="720" cy="55" r="3.2" />
+        <circle class="bg-star s2" cx="990" cy="110" r="2.5" />
+        <circle class="bg-star s3" cx="1230" cy="80" r="3.4" />
+        <circle class="bg-star" cx="1360" cy="210" r="2.4" />
+        <circle class="bg-star s2" cx="130" cy="480" r="2.6" />
+        <circle class="bg-star s3" cx="1340" cy="540" r="3" />
+        <circle class="bg-star" cx="210" cy="810" r="2.8" />
+        <circle class="bg-star s2" cx="1180" cy="800" r="2.6" />
+      </g>
+      <g stroke="#ffd166" stroke-width="2" fill="none" opacity="0.32" transform="translate(36, 175) rotate(-8)">
+        <rect x="10" y="10" width="76" height="92" rx="8" />
+        <path d="M4 10 C4 2, 20 2, 20 10 M76 10 C76 2, 92 2, 92 10" />
+        <line x1="24" y1="34" x2="72" y2="34" />
+        <line x1="24" y1="52" x2="72" y2="52" />
+        <line x1="24" y1="70" x2="58" y2="70" />
+      </g>
+      <g stroke="#4cc9f0" stroke-width="2" fill="none" opacity="0.3" transform="translate(1265, 260) rotate(6)">
+        <path d="M10 64 Q65 94 120 64 L108 44 L22 44 Z" />
+        <rect x="34" y="20" width="62" height="24" rx="4" />
+        <path d="M28 20 L65 4 L102 20" />
+        <circle cx="52" cy="32" r="4" />
+        <circle cx="78" cy="32" r="4" />
+        <path d="M0 82 Q20 74 40 82 T80 82 T120 82" />
+      </g>
+      <g stroke="#52d681" stroke-width="2" fill="none" opacity="0.28" transform="translate(42, 650) rotate(-6)">
+        <path d="M10 90 Q55 60 115 30" />
+        <ellipse cx="45" cy="58" rx="12" ry="6" transform="rotate(-35 45 58)" />
+        <ellipse cx="72" cy="44" rx="12" ry="6" transform="rotate(-35 72 44)" />
+        <ellipse cx="64" cy="68" rx="12" ry="6" transform="rotate(15 64 68)" />
+        <ellipse cx="94" cy="52" rx="12" ry="6" transform="rotate(15 94 52)" />
+      </g>
+      <g stroke="#b583ff" stroke-width="2" fill="none" opacity="0.28" transform="translate(1250, 660) rotate(-5)">
+        <path d="M12 85 L12 30 A24 24 0 0 1 60 30 L60 85 Z" />
+        <path d="M66 85 L66 30 A24 24 0 0 1 114 30 L114 85 Z" />
+        <line x1="24" y1="42" x2="48" y2="42" />
+        <line x1="24" y1="56" x2="48" y2="56" />
+        <line x1="24" y1="70" x2="48" y2="70" />
+        <line x1="78" y1="42" x2="102" y2="42" />
+        <line x1="78" y1="56" x2="102" y2="56" />
+        <line x1="78" y1="70" x2="102" y2="70" />
+      </g>
+      <path d="M190 60 A26 26 0 1 0 218 96 A20 20 0 1 1 190 60 Z" fill="none" stroke="#ffd166" stroke-width="2" opacity="0.3" />
+    </svg>
+  </div>
+
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="top-header">
+      <div class="title-group">
+        <div class="scroll-emblem" aria-hidden="true">
+          <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
+            <path d="M7 6C7 4.3 8.3 3 10 3H24C25.7 3 27 4.3 27 6V24C27 25.7 25.7 27 24 27H10C8.3 27 7 25.7 7 24V6Z" fill="#fff7ed" stroke="#78350f" stroke-width="2"/>
+            <path d="M5 7C5 5.3 6.3 4 8 4H10V26H8C6.3 26 5 24.7 5 23V7Z" fill="#fde68a" stroke="#78350f" stroke-width="2"/>
+            <line x1="13" y1="10" x2="23" y2="10" stroke="#92400e" stroke-width="2" stroke-linecap="round"/>
+            <line x1="13" y1="15" x2="23" y2="15" stroke="#92400e" stroke-width="2" stroke-linecap="round"/>
+            <line x1="13" y1="20" x2="19" y2="20" stroke="#92400e" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="title-text">
+          <h1>התנ״ך המצויר — משחק שלבים</h1>
+          <div class="chapter-subtitle">
+            <span class="chapter-pill" id="chapterPill">📖 בראשית פרק א׳</span>
+            <span id="chapterSubText">שלב 1: בוראים עולם עגול עד יום שבת!</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <button id="hintBtn" class="ctrl-btn hint-btn" type="button" title="רמז">
+          <span>💡</span><span class="btn-label">רמז</span>
+        </button>
+        <button id="voiceBtn" class="ctrl-btn voice-active" type="button" title="הקראת פסוקים אוטומטית">
+          <span id="voiceIcon">🗣️</span><span class="btn-label">הקראה</span>
+        </button>
+        <button id="soundBtn" class="ctrl-btn" type="button" title="צלילים">
+          <span id="soundIcon">🔊</span><span class="btn-label">צליל</span>
+        </button>
+        <button id="restartBtn" class="ctrl-btn" type="button" title="התחל מחדש">
+          <span>🔄</span><span class="btn-label">מהתחלה</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Scalable Level Navigation Bar (50+ Levels Ready) -->
+    <nav class="level-nav-bar" aria-label="ניווט בין שלבים">
+      <button id="prevLevelBtn" class="level-nav-btn" type="button" disabled>➡️ שלב קודם</button>
+      <button id="openLevelMapBtn" class="level-nav-btn level-map-trigger" type="button">
+        <span id="levelMapLabel">🗺️ שלב 1: בריאת העולם (מפת השלבים)</span>
+        <span class="level-progress-pill" id="levelProgressPill">0/4 הושלמו</span>
+      </button>
+      <button id="nextLevelBtn" class="level-nav-btn" type="button">שלב הבא ⬅️</button>
+    </nav>
+
+    <!-- Difficulty Selector Bar -->
+    <section class="difficulty-bar" aria-label="בחירת רמת קושי">
+      <div class="diff-label">🎯 רמת קושי:</div>
+      <div class="diff-buttons">
+        <button id="diffEasyBtn" class="diff-btn active-easy" type="button">🌱 קל</button>
+        <button id="diffMediumBtn" class="diff-btn" type="button">⭐ בינוני</button>
+        <button id="diffHardBtn" class="diff-btn" type="button">🔥 קשה</button>
+      </div>
+      <div class="diff-desc" id="diffDesc">סמל אחד לכל יום בשבוע — מושלם להתחלה!</div>
+    </section>
+
+    <!-- Progress Tracker with Sub-Part Navigation -->
+    <div class="tracker-nav-wrap">
+      <button id="prevPartBtn" class="part-nav-btn" type="button" title="חלק קודם">➡️ חלק קודם</button>
+      <nav class="days-tracker" id="daysTracker" aria-label="התקדמות בשלב"></nav>
+      <button id="nextPartBtn" class="part-nav-btn" type="button" title="דלג לחלק הבא">חלק הבא ⬅️</button>
+    </div>
+
+    <!-- Main Stage -->
+    <main class="game-stage">
+      <section class="world-card">
+        <div class="world-banner">
+          <div class="day-badge" id="dayBadge">✨ יום ראשון</div>
+          <button class="verse-tag" id="verseTag" type="button" title="לחצו לשמיעת הפסוק">
+            <span aria-hidden="true">🗣️</span>
+            <span id="verseText">״וְהָאָרֶץ הָיְתָה תֹהוּ וָבֹהוּ וְחֹשֶׁךְ עַל פְּנֵי תְהוֹם״</span>
+          </button>
+        </div>
+
+        <div class="globe-space">
+          <div class="canvas-wrap" id="worldDropZone">
+            <canvas id="worldCanvas"></canvas>
+            <div class="level-loading-pill" id="levelLoadingPill">⏳ טוען שלב...</div>
+            <div class="drop-hint-overlay">
+              <div class="drop-hint-pill">✨ שחררו כאן בתוך העולם! ✨</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="story-feedback" id="storyFeedback">
+          🌊 העולם כרגע חשוך ומעורבב בתוהו ובוהו... גררו את הסמל הנכון ליום הראשון!
+        </div>
+      </section>
+
+      <aside class="tray-card">
+        <div class="tray-header">
+          <h2 id="trayTitle">מה נברא היום?</h2>
+          <p id="trayPrompt">בחרו רק את הסמל הנכון וגררו אותו אל תוך העולם!</p>
+        </div>
+        <div class="icons-grid" id="iconsGrid"></div>
+        <div class="drag-tip">👆 אפשר לגרור את הכרטיס לעולם העגול או ללחוץ עליו!</div>
+      </aside>
+    </main>
+
+    <!-- Bottom Settings Bar -->
+    <footer class="bottom-settings-bar" aria-label="הגדרות משחק">
+      <span class="settings-label">⚙️ הגדרות:</span>
+      <button id="monkeyToggleBtn" class="settings-toggle-btn active" type="button">🐵 קוף מצחיק בטעויות: פעיל</button>
+    </footer>
+  </div>
+
+  <!-- Funny Monkey Mistake Popup -->
+  <div id="monkeyPopup" class="monkey-popup" role="status" aria-live="polite"></div>
+
+  <!-- Level Map Modal (50+ Levels Grid) -->
+  <div class="level-map-overlay" id="levelMapOverlay" role="dialog" aria-modal="true" aria-label="מפת השלבים">
+    <div class="level-map-modal">
+      <div class="level-map-header">
+        <h2>🗺️ מפת השלבים — התנ״ך המצויר</h2>
+        <button id="closeLevelMapBtn" class="level-map-close" type="button" title="סגירה">✕</button>
+      </div>
+      <div class="level-map-filters" id="levelMapFilters"></div>
+      <div class="level-map-grid" id="levelMapGrid"></div>
+    </div>
+  </div>
+
+  <!-- Victory Modal -->
+  <div class="victory-overlay" id="victoryOverlay" role="dialog" aria-modal="true" aria-labelledby="victoryHeading">
+    <div class="victory-modal">
+      <div class="victory-candles">🕯️✨🕯️</div>
+      <h2 id="victoryHeading">שבת שלום! בראתם את העולם!</h2>
+      <p id="victoryDesc"></p>
+      <div class="victory-actions">
+        <button id="playAgainBtn" class="btn-primary" type="button">🔄 שחקו שוב</button>
+        <button id="nextChapterBtn" class="btn-primary" type="button" style="background:linear-gradient(135deg,#52d681,#10b981);color:#052e16;">🌿 המשיכו לשלב הבא</button>
+        <button id="nextDiffBtn" class="btn-secondary" type="button">🔥 נסו רמה קשה יותר</button>
+        <button id="admireWorldBtn" class="btn-secondary" type="button">🌍 צפו בעולם שבניתם</button>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>
